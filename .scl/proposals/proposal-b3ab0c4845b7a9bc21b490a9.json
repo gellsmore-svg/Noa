@@ -1,0 +1,754 @@
+{
+  "title": "Integrated environment: owner direction of 2026-12-17",
+  "changes": [
+    {
+      "op": "capture_source",
+      "source": {
+        "alias": "noa-owner-integrated",
+        "path": "docs/owner-integrated-environment.md",
+        "ref": "2026-12-17"
+      },
+      "content": "# Owner direction: integrated biblical research environment\n\nThis note records owner direction from the mandate \"Integrated Biblical Research\nEnvironment: IOMR Evolution and Product Development\", 2026-12-17. Section numbers follow\nthe mandate. It does not approve an IOMR proposal. Formulations the owner called\nproposed are marked so.\n\n## 1 direction\n\nEd, Tirzah, Mahalath and Milcah already run together in a self-contained Windows command-line distribution.\nThe environment serves human users, AI reasoning agents, automated research processes and other authorised software.\nThe owner wants a unified installable environment of the cooperating capabilities.\nThe owner wants a human-facing graphical interface.\nThe owner wants machine-accessible CLI and structured interfaces through which AI uses the same capabilities.\nThe owner wants common stable identities and typed relationships for cross-product navigation.\nThe owner wants English biblical text as a principal entry point into original-language exploration.\nThe owner wants word-level and phrase-level cross-referencing throughout Scripture.\nThe owner wants many-to-many alignment between English translation expressions and original-language constituents.\nThe owner wants Mahalath as an independently explorable living semantic dictionary, reachable in context from biblical words and expressions.\nThe owner wants progressive exploration of related knowledge without designing every cross-product interaction in advance.\nThis supplements the programme and does not invalidate existing responsibilities or principles.\n\n## 3 intents\n\nProposed integrated intent: enable human and machine consumers to discover, interrogate, understand and navigate interconnected linguistic, semantic and research knowledge through a coherent set of cooperating product capabilities.\nProposed biblical intent: enable a reader to begin anywhere in Scripture, select a word or expression, and progressively explore the original-language, grammatical, semantic and canonical relationships through which its meaning can be understood.\nWhere the integrated intent is governed is to be determined. Ed is not automatically the owner of generic cross-product integration.\n\n## 5 ownership\n\nProduct boundaries stay: Ed biblical research, atlas, methodology, translation and exploration; Tirzah persistence, identity, relationships, history and interrogation; Mahalath meanings, definitions, semantic relationships, applicability and evolution; Milcah scrutiny, substantiation, coherence and dissonance; Deborah processes; Hoglah model execution; Keturah capability definition, discovery and access; Galeed traceability; SCL governance; Abigail general cognitive orchestration.\nAbigail is not a mandatory dependency of Ed. Whether an independent composition layer is appropriate is to be investigated. No new product is created merely to provide a common executable.\n\n## 6 one capability architecture\n\nHuman and machine interfaces consume the same underlying product capabilities.\nThe graphical interface does not implement a parallel research engine. The CLI is not the sole authoritative implementation. MCP does not introduce another independently maintained model.\nA human selecting an expression and an AI requesting it retrieve equivalent evidence.\n\n## 7 capability surface\n\nConsumers can discover capabilities, operations, input and output schemas, entity identities, relationship types, evidence, constraints, persistence configurations and versions.\nKeturah's discovery and access are reused, not duplicated. Composition does not require direct dependencies between all products. Products are tested and distributed independently.\n\n## 8 identities\n\nIdentities are distinguished for products, capabilities, editions, source revisions, books, chapters, verses, occurrences, orthographic words, components, lexical entities, roots, expressions, semantic identities and revisions, translation editions and revisions, translated spans, research questions, exercises, findings, evidence, reasoning outcomes and processes.\nExisting identity contracts are reused before new ones. Logical identity, historical revision, storage location, configured resolution and presentation stay separate. A semantic reference stays valid when data moves between supported persistence configurations.\n\n## 9 relationships\n\nRelationships are explicit and typed, with identity, type, direction, participants, context, provenance, source and semantic revisions, evidential basis and lifecycle. Existing Tirzah and Mahalath contracts are reused.\nA relationship's existence is not its truth. Perceived relationships may stay provisional or contested. Competing relationships are kept. History is not collapsed into current understanding.\n\n## 10 navigation\n\nAny knowledge entity can be an entry point, forwards and in reverse where appropriate.\nNo unrestricted all-to-all relationships and no materialised transitive closure. Traversal is typed, bounded and filtered. Direct relationships are distinguished from ones derived through a path, and each result says why it is related. No unexplained similarity score.\n\n## 11 atlas\n\nThe atlas continues for Hebrew, Aramaic, New Testament Greek and Septuagint Greek: lexical, lemma, root, inflection, derivation, components, morphology, dependencies, subjects, objects, predicates, modifiers, clauses, reference, discourse, speaker, parallelism, rhetoric and accents.\nLawful existing datasets, including MACULA's clause trees, are investigated first. Source wording, supplied annotation, derived annotation, reasoned interpretation and competing interpretation stay distinct. Coverage is measured and gaps reported. Nothing is invented for completeness.\n\n## 12 operational corpus\n\nA reproducible operational corpus holds the validated layers. Databases are backed up before migration, and destructive steps use safe copies.\nReproducibility, recovery from interruption, source integrity, historical references, provenance, index correctness and query performance are validated. Source evidence is not overwritten. Differences between copies are documented. The corpus can be rebuilt from versioned source and research records.\n\n## 13 Greek integrity\n\nThe chi and xi compatibility layer is validated independently: historical and new revisions, mixed databases, surface and normalised searches, expression indexes, Greek annotation, Septuagint correspondence, export and import, index rebuilds.\nA defect is reproduced before it is corrected. Correction fits the exact source or occurrence. Correct Greek is not damaged, and immutable records are not rewritten without need.\n\n## 14 English text\n\nReadable English Scripture is the principal human entry point. A word, several words, a phrase, a verse or a passage resolves to the original-language evidence where available.\nBegin with a lawfully distributable edition; the KJV is a candidate subject to rights. Further editions need no redesign. Each edition has identity, provenance, revision, references, stable spans and licence.\nEnglish wording is never the authority for original-language meaning.\n\n## 15 alignment\n\nAlignment is many-to-many: one to one, one to many, many to one, many to many, discontinuous, reordered, expanded, implied, grammatical components, additions, omissions, ambiguous, competing and unresolved.\nMeaning contributed by a construction is kept apart from meaning of a lexical entity.\nAn alignment names the edition, revision, span, source revision, occurrences and components, with its provenance and nature: supplied, deterministic, reasoned, reviewed, contested or unresolved. Lawful existing alignment datasets are investigated first.\n\n## 16 alignment is not equivalence\n\nA translation correspondence does not make two words mean the same, in English or in the Septuagint.\nTextual and translation correspondence, rendering, overlap, partial equivalence, broader, narrower, equivalence and unresolved are distinguished. No definition is derived from renderings alone, and repetition does not establish identity.\n\n## 17 word exploration\n\nOne reusable capability accepts an English word in a verse, an original word, an occurrence, a lexical id, a root or a Mahalath identity, and returns the connected knowledge where available.\nAbsent knowledge is stated explicitly, and nothing plausible is substituted.\n\n## 18 word relationship types\n\nExact form, normalised form, lexical identity, inflection, root, derivation, semantic identity, semantic relationship, translation correspondence and cross-language correspondence are distinct and selectable.\n\n## 19 phrase exploration\n\nThe same model serves phrases. The first experience supports up to five consecutive English words; the architecture imposes no such limit. Alignment, reordering, implied contributions and discontinuity are respected. Five English words are not assumed to be five original words.\n\n## 20 phrase relationship types\n\nExact English, exact original, normalised original, lemmatic, root-related, morphological, syntactic, discontinuous, substitutional, semantic and cross-language expressions are distinct. Each match gives its relationship, constituents, evidence, differences, basis and limits. Shared words do not imply equivalence, and a similarity score is not enough.\n\n## 21 discovery\n\nThe expression index is extended towards discovery of recurring and rare expressions, constructions, substitutions, collocations, parallels and compounds. Deterministic retrieval proposes candidates; Mahalath and Milcah serve actual semantic examination. Mechanical candidates, established, perceived, examined and contested relationships are distinguished. No all-to-all comparison.\n\n## 22 living dictionary\n\nMahalath is explorable on its own: browse, search, original-language and transliteration lookup, relationship navigation, contextual and competing meanings, revision history and evidence.\nMultiple meanings, multiple articulations, competing interpretations, evolution and contextual application stay distinct. Trifle and biblical homonymy are kept. Emerging understanding needs no external approval.\n\n## 23 contextual dictionary access\n\nAn occurrence leads to its applicable meaning where established, to competing possibilities where not, with evidence and exact revisions. The latest or most frequent meaning is not chosen automatically. Definitions lead back to occurrences. Absence of research is stated, and no external definition is substituted; external lexicons may appear as identified witnesses.\n\n## 24 English dictionary\n\nAn independent English semantic dictionary within Mahalath is a proposed extension, not an immediate requirement to populate English. English remains a rendering language for biblical meaning. ADR-009 is reviewed in this light.\nEnglish as rendering, English as a research domain, original-language understanding and the correspondence between them are distinct. An English dictionary is never an authority over biblical meanings, and stays separate from Ed's rendering decisions.\n\n## 25 Septuagint and quotations\n\nSeptuagint lexical identity, morphology, correspondence, versification, expressions, New Testament quotations and allusions, and Aramaic correspondence are advanced.\nExplicit quotation, probable quotation, allusion, linguistic, thematic and semantic relationships are distinguished. Begin with bounded quotations, including Rom 9:17 and Exod 9:16.\n\n## 26 AI integration\n\nThrough Keturah and MCP an agent can discover Ed's capabilities, choose an exploration, interrogate a word or phrase, retrieve Mahalath understanding, request evidence, investigate related expressions, create or resume an exercise, undertake scrutiny, record understanding and keep history, without knowing the database. Schemas, errors, permissions and limits are exposed. No mandatory general-purpose digital mind.\n\n## 27 translation process\n\nTranslation consumes wording, lexical ids, components, relationships, expressions, applicable meanings and exact revisions, research, competing interpretations, witnesses and open questions. A translation keeps its source revision, policy, semantic dependencies, grammatical evidence, provenance and alignment, and is itself explorable. Renderings are kept, and affected ones identified rather than rewritten.\n\n## 28 human interface\n\nOpen Scripture anywhere, select a word or expression, explore and follow relationships. The interface consumes the shared capabilities. Workspaces listed are proposed. No elaborate fixed design before contracts are exercised. Unicode, right-to-left Hebrew, polytonic Greek, accessibility and keyboard navigation.\n\n## 29 graphical slice\n\nAfter the contracts are stable, a bounded slice on real data: passage, word, occurrences, lexical id and root, Mahalath definition, other occurrences, context, a phrase of up to five words, its original expressions, exact and related results with their types. No hardcoded results. PySide6 is a candidate. The CLI does not depend on the GUI framework.\n\n## 30 distribution\n\nA coherent installable environment, possibly with profiles (biblical research, integrated knowledge, human exploration, machine consumption), keeping product ownership, versioned compatibility, explicit persistence, shared identity resolution, independent knowledge instances and optional capabilities. Bundling does not make a capability mandatory.\n\n## 31 Windows\n\nValidate against the full corpus, populated dictionary, Unicode, alignment, exploration, research, live reasoning, resumption, interchange and MCP. Keep the application apart from datasets, indexes, knowledge, user research and configuration. Install and update preserve user research. Fixture validation is not full compatibility.\n\n## 32 performance\n\nExploration is interactive. Representative operations are measured. Deterministic exploration needs no reasoning model. Pagination is bounded, corpus-wide scans avoided, and evidence never silently omitted.\n\n## 33 principles\n\nScripture is the authority for biblical meaning. English does not determine original identity. Perception needs no approval. Understanding evolves and competing perceptions coexist with their history. Coverage is not probability; agreement is not truth. Dissonance stays explicit. Modern categories are not imposed. Meanings are not unified or divided for convenience. Homonymy is kept.\n\n## 34 acceptance cases\n\nA \"created\" in Gen 1:1. B a multiword English expression for one original word. C reordered alignment. D גאל homonymy. E exact phrase. F related phrase. G \"fill the hand\". H Hebrew to Septuagint. I from a Mahalath definition. J the same request through CLI and GUI. K a fresh agent through a structured interface or MCP. L the Windows package with real data.\n\n## 36 sequence\n\nStage 1 governance and corpus. Stage 2 translation alignment. Stage 3 shared exploration. Stage 4 interoperability. Stage 5 human interface. Stage 6 distribution.\n"
+    },
+    {
+      "op": "capture_source",
+      "source": {
+        "alias": "noa-integrated-architecture",
+        "path": "docs/integrated-environment.md",
+        "ref": "2026-12-17"
+      },
+      "content": "# The integrated environment: ownership and composition\n\nStatus: architectural proposal, 2026-12-17. It answers the owner direction in\n[`owner-integrated-environment.md`](owner-integrated-environment.md). Nothing here\nis approved. The IOMR proposals named below carry it, unapproved.\n\n## What is being composed\n\nPeople and AI agents should reach one body of linguistic, semantic and research\nknowledge through cooperating products. The biblical application is the first\nuse: open Scripture in English, select a word or a phrase, and follow it into the\noriginal language, its grammar, its meanings and the research on it.\n\nNo product does all of that, and none should. Each keeps its own responsibility,\nmodel, tests and releases. What is new is a way to install them together and to\nmove from what one product knows to what another knows.\n\n## Who owns what\n\n| Responsibility | Owner | Already there | Added by this direction |\n|---|---|---|---|\n| Installing, configuring and running the products together, profiles, updates that keep user data | **Noa** | Pinned stack, health checks, upgrade with backup | The integrated environment's intent, distribution profiles, the one-capability principle |\n| Scripture, the linguistic atlas, translation editions, alignment, word and phrase exploration of the Bible, biblical research | **Ed** | Corpus, atlas, research exercises, parallels | English editions, many-to-many alignment, word and phrase exploration, contextual meaning for an occurrence |\n| Identity, revision, typed assertions, traversal | **Tirzah** | Persistent identity, typed assertions with lifecycle, one-hop `traverse` | Bounded traversal across several hops that returns the path and the assertion behind each step |\n| Meanings, definitions, revisions, semantic relationships, applicability | **Mahalath** | Entries, articulations, exact revisions, typed mappings with status | Exploring the dictionary on its own, the applicability of a meaning to an occurrence, an English dictionary as a separate instance |\n| Capability description, discovery and access | **Keturah** | Manifest, cross-product registry, MCP projection and stdio server | A capability can declare which kinds of identity and relationship it takes and returns |\n| Scrutiny of reasoning | **Milcah** | Examination, coherence, dissonance | Nothing new. A contested relationship is examined as any claim is |\n| Process, model execution, traces | Deborah, Hoglah, Galeed | | Optional. Nothing in the integrated environment requires them |\n| Governance | SCL | | Validates the proposals |\n| General autonomous cognition | Abigail | | Not part of this environment, and not a dependency of Ed |\n\n## Why Noa, and not a new product\n\nThe direction asks whether an independent composition layer is needed, and warns\nagainst creating a product just for a common executable. Noa already is that\nlayer for the family's Linux stack. It pins versions, installs, configures,\nchecks health and upgrades with a backup, and it contains no product code. The\nintegrated environment extends that charter. It does not need a new product.\n\nTwo things pull against this, and are left as open questions:\n\n- Noa's stack is Linux with MongoDB. Ed's Windows distribution is self-contained\n  and keeps its corpus in SQLite through Tirzah's ledger. A Windows profile in Noa\n  would be a second way of running the same products.\n- Noa is maintained as a stack, not as an application. A graphical application\n  needs a home for its own code. The proposal here is that the first biblical\n  slice lives in Ed as an optional extra that the CLI never imports, because it\n  shows Ed's knowledge. A general explorer of every product's knowledge would be a\n  different, later decision.\n\n## One capability, several interfaces\n\nEvery interface calls the same function. For the biblical application that\nfunction lives in Ed, in one module, and returns one JSON-shaped result:\n\n```\ned.explore.word(...)    ed.explore.phrase(...)    ed.explore.related(...)\n        │\n        ├── ed-witness explore …             (CLI, JSON out)\n        ├── Keturah registry → MCP tools/call (agents)\n        └── graphical slice                   (people; consumes the same calls)\n```\n\nThe CLI is a thin adapter, as is the MCP handler and the window. None of them\ncomputes evidence. A person selecting \"created\" in Gen 1:1 and an agent asking\nfor the same token receive the same result, and a test compares them.\n\nProducts do not import each other to compose. Ed already reads Tirzah's ledger\nand Mahalath's lexicon through their libraries, which it declares. Keturah's\nregistry lists each product's own manifest. Noa installs them side by side.\n\n## Identities\n\nExisting identities are kept. New ones are added only where none exists.\n\n| Thing | Identity | Owner | New? |\n|---|---|---|---|\n| Product, capability | model id, `product.capability` name | SCL, Keturah | no |\n| Source edition and revision | `source:…`, source revision SHA-256 | Ed | no |\n| Book, chapter, verse | `Book.c.v` (OSIS) | Ed | no |\n| Original-language occurrence | `occ:<edition>:<id>` | Ed | no |\n| Grammatical component | MACULA id (`o…`, `n…`) | witness, held by Ed | no |\n| Lexical entity | `lex:<lang>:<number>` | Ed | no |\n| Root | asserted only where a source states it | Ed | no root dataset is loaded yet |\n| Expression | the pattern, or an exercise subject | Ed | no |\n| Semantic identity and revision | Mahalath label, `mahalath:<label>:<revision>` | Mahalath | no |\n| Translation edition | `edition:<code>` | Ed | **yes** |\n| Translation revision | SHA-256 of the files read | Ed | **yes** |\n| Translated token and span | `tok:<edition>:<token>`, a span is its first and last token | Ed | **yes** |\n| Alignment | `align:<edition>:<source>:<group>` | Ed | **yes** |\n| Research question, exercise, finding, decision | `exercise:…`, `decision:…` | Ed, Milcah | no |\n| Process, trace | Deborah, Galeed | | no |\n\nAn identity is logical. Where the data is stored, and which file or database is\nopened, is configuration. The same `occ:` id names the same word in the research\nand the principal database. A Mahalath revision id names the same wording whether\nthe lexicon is files or a Tirzah ledger.\n\n## Relationships\n\nEvery relationship that an exploration returns carries the same fields:\n\n| Field | Meaning |\n|---|---|\n| `type` | from a closed list for each kind of exploration, such as `same_form`, `same_lexical_id`, `aligned_to`, `assigned_meaning`, `septuagint_parallel` |\n| `from`, `to` | identities |\n| `direct` | true when one stored record says it. False when it was reached through other steps, with `path` giving them |\n| `basis` | the stored record, dataset or rule it comes from |\n| `standing` | supplied, derived, perceived, examined, contested or unresolved |\n| `revisions` | the source and semantic revisions it holds for |\n\nA relationship being returned does not make it true. Contested and competing ones\nare returned side by side. Nothing is scored by similarity. Traversal is bounded\nin depth and page size, and nothing computes a closure over the whole corpus.\n\n## English editions and alignment\n\nThe first edition is the Berean Standard Bible. Its text was dedicated to the\npublic domain on 30 April 2023. Clear Bible's manual alignments of it to the\nMACULA Westminster Leningrad Codex and to the SBL Greek New Testament are CC BY 4.0\n(`Clear-Bible/Alignments`, commit `c99bd0ae6946775f932517656308ca19fc706921`).\nThey give 270,398 Hebrew and 115,008 Greek alignment groups, most of them not one\nto one, all marked manual.\n\nThat is a supplied foundation. Ed does not build an alignment by hand.\n\n- Hebrew sources are MACULA ids, which Ed's component layer already ties to OSHB\n  occurrences. The mapping is deterministic.\n- Greek sources are SBLGNT words, and Ed's Greek text is Scrivener 1894. Words are\n  matched within each verse by their letters. A word that differs is a named gap,\n  never matched by position.\n- The KJV is a candidate second edition. It is public domain in most countries,\n  but in the United Kingdom it is under Crown letters patent, so it is not the\n  first edition this product distributes. Young's Literal Translation, also in the\n  same dataset, can show that a second edition needs no redesign.\n\nAn alignment says which English words were set for which original words. It never\nsays they mean the same.\n\n## Distribution\n\nThe direction lists four profiles. They are kept as one installer with optional\nparts, to avoid four products:\n\n| Part | Required by |\n|---|---|\n| Ed with Tirzah, Mahalath and Milcah libraries | every profile |\n| Keturah and its MCP server | agents |\n| The graphical slice | people, optional |\n| Hoglah, Deborah, Galeed | optional; never required to explore |\n\nApplication files, source datasets, derived indexes, semantic knowledge, user\nresearch and configuration are kept in separate places, so that updating the\napplication never touches research.\n\n## Dissonance found\n\n| Point | Pull | Proposed handling |\n|---|---|---|\n| Contextual applicability of a meaning | Ownership puts it in Mahalath. Today Ed stores which meaning each biblical occurrence has, in its own ledger, because the evidence is biblical | Mahalath defines what an applicability record is. Ed keeps biblical assignments as research records and exposes them. Open question in Mahalath's proposal |\n| English dictionary | ADR-009 makes English a rendering language. The owner wants to explore English meaning too | A separate Mahalath instance for English, with its own identities and revisions, which never governs a biblical meaning. ADR-009 is reviewed, not reversed |\n| Noa and Windows | Noa runs a Linux stack | Open question; Ed's Windows directory stays the working distribution until it is settled |\n| A Greek text for alignment | The alignment is to SBLGNT, Ed's text is Scrivener | Matched by letters within a verse, with gaps named |\n"
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "intent-noa-integrated-environment",
+        "type": "Intent",
+        "name": "Cooperating capabilities for people and machines",
+        "description": "Enable human and machine consumers to discover, interrogate, understand and navigate interconnected linguistic, semantic and research knowledge through a coherent set of cooperating product capabilities.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L8-L21",
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L23-L27"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "outcome-noa-one-environment",
+        "type": "Outcome",
+        "name": "One installable environment",
+        "description": "A person installs the cooperating products once, chooses the optional parts, and updates them without losing research, knowledge or configuration.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L8-L21",
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L148-L150",
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L152-L154"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval.",
+          "measure": "After an update, every research, lexicon and configuration file is byte-identical, and the products chosen run."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "outcome-noa-same-evidence",
+        "type": "Outcome",
+        "name": "Every interface returns the same evidence",
+        "description": "A person in a window, a command line and an agent over MCP asking the same question receive equivalent evidence, because each calls the same capability.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L34-L38"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval.",
+          "measure": "The same request through two interfaces returns equal evidence in a test."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "outcome-noa-navigable-knowledge",
+        "type": "Outcome",
+        "name": "Knowledge in one product leads into another",
+        "description": "Starting from an entity in one product, a consumer can follow typed relationships into what another product knows about it, with the reason for each step.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L8-L21",
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L50-L53",
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L55-L58"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval.",
+          "measure": "From a verse word a consumer reaches a Mahalath meaning and back, and each step names its relationship and basis."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "system-noa",
+        "type": "System",
+        "name": "Noa installer",
+        "description": "Installs, configures, checks and updates the products.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L148-L150"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "system-noa-keturah",
+        "type": "System",
+        "name": "Keturah registry",
+        "description": "Lists each installed product's declared capabilities.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L40-L43"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "system-noa-product",
+        "type": "System",
+        "name": "Product capability",
+        "description": "A capability of an installed product, such as Ed's word exploration.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L34-L38"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "actor-noa-reader",
+        "type": "Actor",
+        "name": "Human reader",
+        "description": "A person exploring knowledge through a window or a command line.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L8-L21"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "actor-noa-agent",
+        "type": "Actor",
+        "name": "AI reasoning agent",
+        "description": "A model-driven agent or automated process consuming capabilities through structured interfaces.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L8-L21"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "model-noa-install",
+        "type": "Model",
+        "name": "Install or update the environment",
+        "description": "Choose optional parts, install pinned compatible versions, keep data apart from the application, and update without touching user research.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L148-L150",
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L152-L154"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval."
+        },
+        "interaction": [
+          "human-system"
+        ],
+        "steps": [
+          {
+            "from": "actor-noa-reader",
+            "to": "system-noa",
+            "message": "Choose the parts to install or update."
+          },
+          {
+            "from": "system-noa",
+            "to": "actor-noa-reader",
+            "message": "Report the versions installed, where data is kept, and the health of each part."
+          }
+        ]
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "model-noa-consume",
+        "type": "Model",
+        "name": "Discover and call a capability",
+        "description": "A consumer lists the capabilities of the installed products through Keturah, reads their schemas, versions and identity kinds, and calls one through any interface.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L40-L43",
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L132-L134"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval."
+        },
+        "interaction": [
+          "human-system",
+          "system-system"
+        ],
+        "steps": [
+          {
+            "from": "actor-noa-agent",
+            "to": "system-noa-keturah",
+            "message": "List capabilities, with schemas, versions and identity kinds."
+          },
+          {
+            "from": "system-noa-keturah",
+            "to": "actor-noa-agent",
+            "message": "Return the declarations. Listing does not invoke anything."
+          },
+          {
+            "from": "actor-noa-agent",
+            "to": "system-noa-product",
+            "message": "Call a capability with a schema-valid request."
+          },
+          {
+            "from": "system-noa-product",
+            "to": "actor-noa-agent",
+            "message": "Return evidence, with each relationship's type and basis, or a meaningful error."
+          }
+        ]
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "policy-noa-one-capability",
+        "type": "Policy",
+        "name": "One capability, several interfaces",
+        "description": "Human and machine interfaces consume the same underlying product capabilities. A window, a command line, an API or MCP adapts a capability and computes no evidence of its own.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L34-L38"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "requirement-noa-interface-equivalence",
+        "type": "Requirement",
+        "name": "Interfaces are checked against each other",
+        "description": "For each exploration offered in more than one interface, a test SHALL make the same request through each and compare the evidence returned.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "inferred",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L34-L38",
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L164-L166"
+          ],
+          "inference": "Inferred by the agent from the owner direction cited. It is not an owner statement. This proposal is not approval.",
+          "acceptance": "Case J: one request through the CLI and the graphical slice returns equivalent evidence, compared by a test."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "requirement-noa-discovery-reuses-keturah",
+        "type": "Requirement",
+        "name": "Discovery reuses Keturah",
+        "description": "The environment SHALL list capabilities, schemas and versions through Keturah's registry, and SHALL NOT keep a second catalogue.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L40-L43"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval.",
+          "acceptance": "An agent lists every installed product's capabilities from one Keturah registry."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "requirement-noa-separate-places",
+        "type": "Requirement",
+        "name": "Application and data are kept apart",
+        "description": "The application, source datasets, derived indexes, semantic knowledge, user research and configuration SHALL live in separate places, and an update SHALL NOT change user research or knowledge.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L152-L154"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval.",
+          "acceptance": "Updating the application leaves research, lexicon and configuration files byte-identical."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "requirement-noa-optional-parts",
+        "type": "Requirement",
+        "name": "A bundled capability is optional",
+        "description": "A capability that is installed SHALL NOT be required by a consumer that does not use it. Hoglah, Deborah and Galeed are optional. Abigail is not part of the environment and not a dependency of Ed.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L29-L32",
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L148-L150"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval.",
+          "acceptance": "Exploration and research run with Hoglah, Deborah, Galeed and Abigail absent."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "requirement-noa-one-installer",
+        "type": "Requirement",
+        "name": "Profiles are optional parts of one installer",
+        "description": "Profiles for biblical research, integrated knowledge, human exploration and machine consumption SHALL be optional parts of one installation, not separate products.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "inferred",
+          "evidence": [
+            "noa-integrated-architecture:iomr/sources/noa-integrated-architecture.md#L140-L154"
+          ],
+          "inference": "An architectural proposal by the agent, not owner direction. It can be rejected without contradicting the owner. This proposal is not approval.",
+          "acceptance": "Adding the graphical or MCP part to an installation does not reinstall or move existing data."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "requirement-noa-compatible-versions",
+        "type": "Requirement",
+        "name": "Compatible versions are pinned and visible",
+        "description": "The environment SHALL pin a compatible version of each product and SHALL report each product's and capability's version to consumers.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L40-L43",
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L148-L150"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval.",
+          "acceptance": "The environment reports a version for every installed product and capability, and refuses a combination it has not pinned."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "requirement-noa-no-circular-dependency",
+        "type": "Requirement",
+        "name": "No product depends on the environment",
+        "description": "No product SHALL require Noa, and products SHALL NOT depend on each other only to be composed.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "inferred",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L29-L32",
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L40-L43"
+          ],
+          "inference": "Inferred by the agent from the owner direction cited. It is not an owner statement. This proposal is not approval.",
+          "acceptance": "Each product's own tests and distribution run without Noa."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "requirement-noa-real-data-validation",
+        "type": "Requirement",
+        "name": "Validation uses real data",
+        "description": "An installation SHALL be validated against the full corpus and the populated dictionary before it is called compatible on a platform. Fixture runs SHALL be reported as fixture runs.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "stated",
+          "evidence": [
+            "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L152-L154"
+          ],
+          "inference": "The owner stated this direction. The wording of the record is the agent's. This proposal is not approval.",
+          "acceptance": "A platform is reported compatible only after exploration and research run on the full corpus; a fixture run is labelled so."
+        }
+      }
+    },
+    {
+      "op": "add_record",
+      "record": {
+        "id": "proposition-noa-governs-integration",
+        "type": "Proposition",
+        "name": "Noa governs the integrated environment",
+        "description": "The integrated environment's intent, distribution and the one-capability principle are governed in Noa, which already installs and runs the products together and holds no product code. No new product is created.",
+        "status": "proposed",
+        "metadata": {
+          "basis": "inferred",
+          "evidence": [
+            "noa-integrated-architecture:iomr/sources/noa-integrated-architecture.md#L32-L49",
+            "noa-integrated-architecture:iomr/sources/noa-integrated-architecture.md#L18-L30"
+          ],
+          "inference": "An architectural proposal by the agent, not owner direction. It can be rejected without contradicting the owner. This proposal is not approval."
+        }
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "outcome-noa-one-environment-delivers-intent-noa-integrated-environment",
+        "type": "delivers",
+        "from": "outcome-noa-one-environment",
+        "to": "intent-noa-integrated-environment",
+        "rationale": "An environment that installs once serves every consumer."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "outcome-noa-same-evidence-delivers-intent-noa-integrated-environment",
+        "type": "delivers",
+        "from": "outcome-noa-same-evidence",
+        "to": "intent-noa-integrated-environment",
+        "rationale": "Equivalent evidence for people and machines is what makes the capabilities shared."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "outcome-noa-navigable-knowledge-delivers-intent-noa-integrated-environment",
+        "type": "delivers",
+        "from": "outcome-noa-navigable-knowledge",
+        "to": "intent-noa-integrated-environment",
+        "rationale": "Navigation across products is the interconnection the intent names."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "model-noa-install-serves-outcome-noa-one-environment",
+        "type": "serves",
+        "from": "model-noa-install",
+        "to": "outcome-noa-one-environment",
+        "rationale": "Installing and updating is the interaction."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "model-noa-consume-serves-outcome-noa-same-evidence",
+        "type": "serves",
+        "from": "model-noa-consume",
+        "to": "outcome-noa-same-evidence",
+        "rationale": "Every interface reaches a capability this way."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "model-noa-consume-serves-outcome-noa-navigable-knowledge",
+        "type": "serves",
+        "from": "model-noa-consume",
+        "to": "outcome-noa-navigable-knowledge",
+        "rationale": "Navigation is a sequence of capability calls."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "model-noa-install-involves-actor-noa-reader",
+        "type": "involves",
+        "from": "model-noa-install",
+        "to": "actor-noa-reader",
+        "rationale": "A person chooses and installs the parts."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "model-noa-install-involves-system-noa",
+        "type": "involves",
+        "from": "model-noa-install",
+        "to": "system-noa",
+        "rationale": "Noa performs the installation and update."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "model-noa-consume-involves-system-noa-keturah",
+        "type": "involves",
+        "from": "model-noa-consume",
+        "to": "system-noa-keturah",
+        "rationale": "Discovery goes through Keturah's registry."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "model-noa-consume-involves-system-noa-product",
+        "type": "involves",
+        "from": "model-noa-consume",
+        "to": "system-noa-product",
+        "rationale": "The call reaches the product's own capability."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "model-noa-consume-involves-actor-noa-reader",
+        "type": "involves",
+        "from": "model-noa-consume",
+        "to": "actor-noa-reader",
+        "rationale": "A person consumes through a window or a command line."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "model-noa-consume-involves-actor-noa-agent",
+        "type": "involves",
+        "from": "model-noa-consume",
+        "to": "actor-noa-agent",
+        "rationale": "An agent consumes through structured interfaces."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "policy-noa-one-capability-constrains-model-noa-consume",
+        "type": "constrains",
+        "from": "policy-noa-one-capability",
+        "to": "model-noa-consume",
+        "rationale": "No interface keeps its own engine."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "requirement-noa-interface-equivalence-specifies-model-noa-consume",
+        "type": "specifies",
+        "from": "requirement-noa-interface-equivalence",
+        "to": "model-noa-consume",
+        "rationale": "The test checks this interaction."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "requirement-noa-discovery-reuses-keturah-specifies-model-noa-consume",
+        "type": "specifies",
+        "from": "requirement-noa-discovery-reuses-keturah",
+        "to": "model-noa-consume",
+        "rationale": "Discovery is part of consuming."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "requirement-noa-separate-places-specifies-model-noa-install",
+        "type": "specifies",
+        "from": "requirement-noa-separate-places",
+        "to": "model-noa-install",
+        "rationale": "Updates must keep data."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "requirement-noa-optional-parts-specifies-model-noa-install",
+        "type": "specifies",
+        "from": "requirement-noa-optional-parts",
+        "to": "model-noa-install",
+        "rationale": "Choosing parts is part of installing."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "requirement-noa-one-installer-specifies-model-noa-install",
+        "type": "specifies",
+        "from": "requirement-noa-one-installer",
+        "to": "model-noa-install",
+        "rationale": "Profiles are installation choices."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "requirement-noa-compatible-versions-specifies-model-noa-install",
+        "type": "specifies",
+        "from": "requirement-noa-compatible-versions",
+        "to": "model-noa-install",
+        "rationale": "Pinned versions are installed."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "requirement-noa-no-circular-dependency-specifies-model-noa-install",
+        "type": "specifies",
+        "from": "requirement-noa-no-circular-dependency",
+        "to": "model-noa-install",
+        "rationale": "Products install and run without the environment."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "requirement-noa-real-data-validation-specifies-model-noa-install",
+        "type": "specifies",
+        "from": "requirement-noa-real-data-validation",
+        "to": "model-noa-install",
+        "rationale": "An installation is validated before it is called compatible."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "keturah::intent-declared-capability-discovery-contributes_to-intent-noa-integrated-environment",
+        "type": "contributes_to",
+        "from": "keturah::intent-declared-capability-discovery",
+        "to": "intent-noa-integrated-environment",
+        "rationale": "Declared capability discovery lets every consumer find the same capabilities. This contribution is not delivery or fulfilment."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "tirzah-semantic-engine::intent-composable-memory-operations-contributes_to-intent-noa-integrated-environment",
+        "type": "contributes_to",
+        "from": "tirzah-semantic-engine::intent-composable-memory-operations",
+        "to": "intent-noa-integrated-environment",
+        "rationale": "Composable bounded reads over typed assertions support navigation between entities. This contribution is not delivery or fulfilment."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "mahalath::intent-stable-meaning-identity-contributes_to-intent-noa-integrated-environment",
+        "type": "contributes_to",
+        "from": "mahalath::intent-stable-meaning-identity",
+        "to": "intent-noa-integrated-environment",
+        "rationale": "Stable meaning identities can be reached from any product's entities. This contribution is not delivery or fulfilment."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "milcah::intent-visible-reasoning-contributes_to-intent-noa-integrated-environment",
+        "type": "contributes_to",
+        "from": "milcah::intent-visible-reasoning",
+        "to": "intent-noa-integrated-environment",
+        "rationale": "Visible scrutiny lets contested relationships stay contested rather than hidden. This contribution is not delivery or fulfilment."
+      }
+    },
+    {
+      "op": "add_relationship",
+      "relationship": {
+        "id": "ed-bible-translation::intent-ed-scripture-exploration-contributes_to-intent-noa-integrated-environment",
+        "type": "contributes_to",
+        "from": "ed-bible-translation::intent-ed-scripture-exploration",
+        "to": "intent-noa-integrated-environment",
+        "rationale": "The biblical application is the first use of the environment. This contribution is not delivery or fulfilment."
+      }
+    },
+    {
+      "op": "add_question",
+      "question": {
+        "Question": "Should Noa carry a Windows profile, or does Ed's self-contained Windows directory remain the Windows distribution?",
+        "Context": "Noa's stack is Linux with MongoDB; Ed's Windows directory keeps its corpus in SQLite through Tirzah's ledger.",
+        "Raised by": "Integrated environment IOMR synthesis",
+        "Date raised": "2026-12-17",
+        "Status": "open",
+        "Risk Level": "High",
+        "Owner": "Noa maintainer",
+        "Blocks": "requirement-noa-one-installer",
+        "Resolution": "unresolved",
+        "Evidence": "noa-integrated-architecture:iomr/sources/noa-integrated-architecture.md#L32-L49"
+      }
+    },
+    {
+      "op": "add_question",
+      "question": {
+        "Question": "Where should a general graphical explorer of every product's knowledge live, beyond the biblical slice in Ed?",
+        "Context": "The first slice shows Ed's knowledge and is proposed as an optional Ed extra. A cross-product explorer would need its own home.",
+        "Raised by": "Integrated environment IOMR synthesis",
+        "Date raised": "2026-12-17",
+        "Status": "open",
+        "Risk Level": "Medium",
+        "Owner": "Owner",
+        "Blocks": "outcome-noa-navigable-knowledge",
+        "Resolution": "unresolved",
+        "Evidence": "noa-integrated-architecture:iomr/sources/noa-integrated-architecture.md#L32-L49"
+      }
+    },
+    {
+      "op": "add_question",
+      "question": {
+        "Question": "Is PySide6 (LGPL) acceptable for the distributed graphical part?",
+        "Context": "The owner named PySide6 as a candidate subject to licensing.",
+        "Raised by": "Integrated environment IOMR synthesis",
+        "Date raised": "2026-12-17",
+        "Status": "open",
+        "Risk Level": "Medium",
+        "Owner": "Owner",
+        "Blocks": "requirement-noa-one-installer",
+        "Resolution": "unresolved",
+        "Evidence": "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L144-L146"
+      }
+    }
+  ],
+  "base_revision": "111d6582833bd2994acb312ed8634ff472bb9d78bb2db866ef45a0acf70a5fca",
+  "origin": "ai-inferred",
+  "author": "claude-opus-5.5 (Claude Code session)",
+  "state": "proposed",
+  "id": "proposal-b3ab0c4845b7a9bc21b490a9"
+}
