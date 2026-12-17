@@ -894,6 +894,16 @@
         "to": "model-noa-install",
         "rationale": "Installation and update are the interaction it constrains."
       }
+    },
+    {
+      "op": "update_record",
+      "id": "requirement-noa-windows-graphical-distribution",
+      "patch": {
+        "status": "partial",
+        "metadata": {
+          "gaps": "Ed CI builds ed-witness (CLI and MCP, no Qt) and ed-explorer (PySide6, bundled font) for Windows and runs both on a second Windows machine with no Python (Ed 561bb36). The CI explorer opened the full corpus on a Windows host on the native display in 5.3 s. Not yet: an installer, signing, Noa carrying them, a person using it."
+        }
+      }
     }
   ],
   "base_revision": "111d6582833bd2994acb312ed8634ff472bb9d78bb2db866ef45a0acf70a5fca",

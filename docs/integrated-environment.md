@@ -146,12 +146,30 @@ parts, to avoid four products:
 |---|---|
 | Ed with Tirzah, Mahalath and Milcah libraries | every profile |
 | Keturah and its MCP server | agents |
-| The graphical slice | people, optional |
+| The graphical explorer | people, optional |
 | Hoglah, Deborah, Galeed | optional; never required to explore |
 
 Application files, source datasets, derived indexes, semantic knowledge, user
 research and configuration are kept in separate places, so that updating the
 application never touches research.
+
+### Windows, as built now
+
+Ed's CI builds two directories for Windows and runs both on a second Windows
+machine with no Python on its path:
+
+- **`ed-witness`.** The command line and the MCP server. It carries no Qt.
+- **`ed-explorer`.** The graphical explorer. It carries PySide6 and the Hebrew font
+  with its licence. A `--self-test` mode lets CI check it without a screen.
+
+Both read the same corpus (SQLite through Tirzah's ledger) and the same Mahalath lexicon
+folder, from paths given by `--path` and `--lexicon` or `ED_CORPUS` and `ED_LEXICON`.
+Neither folder is inside a program directory. On 2026-12-17 the explorer built by CI
+opened the full 14 GB corpus on a Windows host, on Windows' own display. The command
+line had already passed case L there.
+
+This is two unpacked directories, not an installer. Nothing is signed. The corpus is
+not yet initialised or updated by the distribution itself (case V).
 
 ## Dissonance found
 
@@ -159,5 +177,5 @@ application never touches research.
 |---|---|---|
 | Contextual applicability of a meaning | Ownership puts it in Mahalath. Today Ed stores which meaning each biblical occurrence has, in its own ledger, because the evidence is biblical | Mahalath defines what an applicability record is. Ed keeps biblical assignments as research records and exposes them. Open question in Mahalath's proposal |
 | English dictionary | ADR-009 makes English a rendering language. The owner wants to explore English meaning too | A separate Mahalath instance for English, with its own identities and revisions, which never governs a biblical meaning. ADR-009 is reviewed, not reversed |
-| Noa and Windows | Noa runs a Linux stack | Open question; Ed's Windows directory stays the working distribution until it is settled |
+| Noa and Windows | Noa runs a Linux stack | Proposed: the Windows profile is Ed's two directories over SQLite, with no MongoDB and no service. Noa describes and checks it rather than building a second Windows stack. Still open: whether Noa's installer should carry them |
 | A Greek text for alignment | The alignment is to SBLGNT, Ed's text is Scrivener | Matched by letters within a verse, with gaps named |
