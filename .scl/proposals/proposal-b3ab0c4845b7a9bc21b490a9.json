@@ -744,6 +744,26 @@
         "Resolution": "unresolved",
         "Evidence": "noa-owner-integrated:iomr/sources/noa-owner-integrated.md#L144-L146"
       }
+    },
+    {
+      "op": "update_record",
+      "id": "requirement-noa-interface-equivalence",
+      "patch": {
+        "status": "partial",
+        "metadata": {
+          "gaps": "Shown for Ed only: tests compare the CLI, a separate MCP process and the graphical slice with the same request (cases J and K)."
+        }
+      }
+    },
+    {
+      "op": "update_record",
+      "id": "requirement-noa-real-data-validation",
+      "patch": {
+        "status": "partial",
+        "metadata": {
+          "gaps": "Ed's Windows directory runs exploration and MCP on a fixture in CI. The full corpus could not be opened on this Windows host: over \\\\wsl.localhost a WAL database is locked, and the host's drive lacks room. Reported as fixture validation."
+        }
+      }
     }
   ],
   "base_revision": "111d6582833bd2994acb312ed8634ff472bb9d78bb2db866ef45a0acf70a5fca",
