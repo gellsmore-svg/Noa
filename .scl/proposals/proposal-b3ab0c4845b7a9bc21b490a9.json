@@ -774,6 +774,16 @@
           "gaps": "Ed's Windows directory runs exploration and MCP on a fixture in CI. On a real Windows host the CI-built package opened the full 13 GB corpus read-only over \\\\wsl.localhost and returned correct results, at 154 s for one verse; no local drive with room was available. Not yet validated at interactive speed on Windows."
         }
       }
+    },
+    {
+      "op": "update_record",
+      "id": "requirement-noa-real-data-validation",
+      "patch": {
+        "status": "partial",
+        "metadata": {
+          "gaps": "Ed's CI-built Windows package ran on a real Windows host with the full 14 GB corpus and lexicon on a local drive: all 17 exploration, MCP and research operations succeeded with Linux's results; warm calls under 2.7 s, a full phrase 8.2 s (research/acceptance/case-l-windows.json in Ed). Not yet validated: the graphical slice on Windows, a live examiner on Windows, and an update that keeps research."
+        }
+      }
     }
   ],
   "base_revision": "111d6582833bd2994acb312ed8634ff472bb9d78bb2db866ef45a0acf70a5fca",
