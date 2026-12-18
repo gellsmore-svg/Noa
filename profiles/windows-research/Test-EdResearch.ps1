@@ -23,7 +23,10 @@ if (-not (Test-Path -LiteralPath $installedPath)) {
     $current = Join-Path $Root 'app\current'
     $target = (Get-Item -LiteralPath $current -ErrorAction SilentlyContinue)
     $ok = $null -ne $target -and (Test-Path -LiteralPath (Join-Path $current 'ed-witness\ed-witness.exe'))
-    Add-Check 'current version' $ok $installed.version 'Run Update-EdResearch.ps1 -Rollback, or install the release again.'
+    $pointsTo = $(if ($target -and $target.Target) { Split-Path ([string]($target.Target | Select-Object -First 1)) -Leaf } else { $null })
+    $agrees = $pointsTo -eq $installed.version
+    $pending = $installed.PSObject.Properties.Name -contains 'pending' -and $null -ne $installed.pending
+    Add-Check 'current version' ($ok -and $agrees -and -not $pending) ([ordered]@{ recorded = $installed.version; current_points_to = $pointsTo; update_pending = $pending }) 'An update was interrupted at the switch: run Update-EdResearch.ps1 -Release with the same release to finish it, or -Rollback.'
     if ($ok) {
         $tree = Get-TreeDigest (Join-Path $Root "app\$($installed.version)")
         Add-Check 'application files' ($tree -eq $installed.app_tree) $tree 'The installed applications were changed; install the release again.'

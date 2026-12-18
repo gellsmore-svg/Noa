@@ -32,7 +32,10 @@ if ($Rollback) {
 }
 if (-not $Release) { throw 'Give -Release, or -Rollback.' }
 $manifest = Test-ReleaseFiles $Release
-if ($manifest.version -eq $installed.version) { Write-Host "Already at $($manifest.version)."; exit 0 }
+$link = Get-Item -LiteralPath (Join-Path $Root 'app\current') -ErrorAction SilentlyContinue
+$pointsTo = $(if ($link -and $link.Target) { Split-Path ([string]($link.Target | Select-Object -First 1)) -Leaf } else { $null })
+if ($pointsTo -ne $installed.version) { Write-Host "A previous update stopped at the switch (current points to $pointsTo, the record says $($installed.version)); finishing it now." }
+if ($manifest.version -eq $installed.version -and $pointsTo -eq $installed.version) { Write-Host "Already at $($manifest.version)."; exit 0 }
 
 $missing = @()
 foreach ($kind in $installed.formats.PSObject.Properties) {
@@ -63,6 +66,9 @@ if (-not $doctor.ok) {
     foreach ($check in $doctor.checks | Where-Object { -not $_.ok }) { Write-Host "  $($check.name): $($check.action)" }
     exit 4
 }
+# Record the intent before the switch, so an interruption here is seen and finished next time.
+$installed | Add-Member -NotePropertyName pending -NotePropertyValue ([ordered]@{ from = $installed.version; to = $manifest.version; backup = $backup }) -Force
+Write-JsonAtomic $installedPath $installed
 Set-Current $Root $manifest.version
 $after = [ordered]@{}
 foreach ($part in 'knowledge', 'research') { $after[$part] = Get-TreeDigest (Join-Path $Root $part) }
@@ -72,6 +78,7 @@ $installed.version = $manifest.version
 $installed.ed = $manifest.ed
 $installed.formats = $manifest.formats
 $installed.app_tree = Get-TreeDigest $version
+$installed.pending = $null
 $installed | Add-Member -NotePropertyName last_update -NotePropertyValue ([ordered]@{ at = $stamp; backup = $backup; knowledge_and_research_unchanged = $kept }) -Force
 Write-JsonAtomic $installedPath $installed
 Copy-Item -LiteralPath (Join-Path $Release 'release-manifest.json') -Destination (Join-Path $Root "config\release-$($manifest.version).json") -Force
