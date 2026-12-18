@@ -953,6 +953,26 @@
         "to": "model-noa-install",
         "rationale": "Installation and launch are the interaction it constrains."
       }
+    },
+    {
+      "op": "update_record",
+      "id": "requirement-noa-windows-research-profile",
+      "patch": {
+        "status": "partial",
+        "metadata": {
+          "gaps": "profiles/windows-research (480be95, a026de6): release builder with manifests (files, Ed commit, CI run, pins, formats, datasets with licences), Install, Test (with Ed's doctor) and Update/Rollback scripts; installed on the Windows host over the full corpus, launched from the Start menu with no typed path. Not yet: a signed installer program; shipping or building the corpus on the machine."
+        }
+      }
+    },
+    {
+      "op": "update_record",
+      "id": "requirement-noa-update-integrity",
+      "patch": {
+        "status": "partial",
+        "metadata": {
+          "gaps": "Case V on Windows (Ed research/acceptance/first-release-windows/case-v-windows.json): research, knowledge, workspaces and notes identical across an update between two CI-built releases; incompatible release refused; interrupted update detected and finished after a fix; rollback both ways. Not yet: a corpus backup on that host (too little free space); a migration (none needed yet)."
+        }
+      }
     }
   ],
   "base_revision": "111d6582833bd2994acb312ed8634ff472bb9d78bb2db866ef45a0acf70a5fca",
