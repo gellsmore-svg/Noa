@@ -1,0 +1,111 @@
+# Getting started with your Digital Mind
+
+Abigail is the mind you talk with, inside the AI host you already use. Noah is a window on what it understands and on the work that
+comes of it. Everything is kept on this machine. What you say still goes to the model behind your host, as it always did.
+
+## 1. Install
+
+You need one AI host: Claude Code, Codex or Kiro. You do not need Python, Git or an administrator.
+
+**Linux, or Windows inside WSL**
+
+```bash
+tar xzf digital-mind-0.4.0-linux-x64.tar.gz
+./digital-mind-0.4.0/install.sh
+```
+
+**Windows**: unpack `digital-mind-0.4.0-windows-x64.zip` with Explorer, and run `install.cmd` in the folder.
+
+Open a new terminal. `digital-mind status` says whether everything is in order.
+
+On a machine that your employer manages, ask whether you may install programs in your own folder. If Windows refuses to run it,
+leave it at that and ask your IT department. Do not work around it.
+
+## 2. Begin a mind
+
+```bash
+abigail new personal --domain "My own research into rowing technique" --participant YOUR-NAME
+```
+
+The domain says what it may remember. Keep it to one subject at first: you will see sooner whether it keeps the right things.
+**Choose a real project of your own** that you will return to several times in the next two weeks, where understanding changes as you
+go, and where nothing is confidential. A question you are reading about suits it better than a list of chores.
+
+## 3. Talk
+
+```bash
+cd ~/my-project
+abigail claude        # or: abigail codex
+```
+
+The first line names the mind that is open. Codex asks you to review Abigail's hooks the first time. Then talk as usual, for about ten minutes:
+
+1. Say what you are trying to find out, and what you know so far.
+2. Say something that you may well correct later.
+3. Mention something that has to be found out before you can go on.
+
+Close the session, and open another. Ask: *Where had we got to, and what is still open?* It should know, without being told again.
+Then correct what you said in step 2, and ask what that changes.
+
+## 4. Look
+
+```bash
+noah
+```
+
+The overview shows what was understood, what Abigail attends to, what it suggests to you, what you have taken on, and what changed. A suggestion
+is only a suggestion until you take it on. Open one, and follow what it rests on. If a memory is wrong, choose **Put this right**.
+
+`abigail journal` prints what was kept lately, and `abigail pause` stops it keeping anything until `abigail resume`.
+
+## 5. Say what goes wrong
+
+The first two weeks are for finding out where it falls short. When something does, say so at once, in a few words:
+
+```bash
+abigail report kept-needlessly "I only mentioned the weather."
+abigail report forgot "I told it on Monday that the club is closed in August."
+```
+
+Or choose **Something to report** in Noah. The kinds are `kept-needlessly`, `forgot`, `bad-suggestion`, `wrong-person`, `missing-link`, `slow`,
+`work-not-updated`, `good` and `other`. Reports stay on this machine. `abigail reports` writes them out without anything from the mind, for you to read through
+and pass on.
+
+## A mind for work
+
+```bash
+abigail new work --domain "My work on the billing service" --participant YOUR-NAME
+abigail --mind work claude
+```
+
+It shares nothing with your other minds. Before you begin one, check three things: that you may use this AI host for this information, that you may
+keep notes about it on this machine, and that you leave out what you may not write down, such as customers' data and passwords. A mind is not a place
+for secrets, and everyone who can use your account on this machine can read all of it. It cannot show different people different parts.
+
+`abigail use work` makes it the one that opens. `abigail minds` lists them. To try something out, begin one with `--trial`: only those can be deleted
+by a command, `abigail discard NAME`.
+
+## Kiro
+
+```bash
+cd ~/my-work-project
+abigail --mind work kiro
+```
+
+This writes three files under `.kiro` in that project. With them Kiro receives what bears on each message, and has Abigail's tools for remembering
+and for tasks. In Kiro CLI, `abigail kiro --ask-afterwards` also has it asked after each answer what there is to keep. Leave the three files out of a shared repository.
+`abigail kiro --remove` takes them away. **This follows Kiro's documentation and has not been tried in a conversation in Kiro yet.** Please report what you see.
+
+## Keep it safe
+
+| | |
+|---|---|
+| Save a mind | `abigail --mind personal backup FILE.tgz` |
+| Bring it back | `abigail restore FILE.tgz --as personal`. It is the same mind, so the present one has to be moved away first |
+| Go to a new version | `digital-mind upgrade FILE`. Close open sessions first |
+| Go back a version | `digital-mind rollback` |
+| Check everything | `digital-mind status` |
+| Remove the software | `digital-mind remove`. Your minds stay |
+
+An upgrade saves every mind in `~/.abigail/backups` first, and tries the new version on copies. If anything fails, the version you had stays.
+A copy holds everything that the mind does. Keep it where you would keep a diary.
