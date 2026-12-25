@@ -8,7 +8,7 @@ The rest of Noa sets up services such as MongoDB and a job queue. A Digital Mind
 | | |
 |---|---|
 | [`components.json`](components.json) | The lock: a revision for each component, the Python for each platform with its SHA-256, and which data formats this version writes and reads |
-| [`build.py`](build.py) | Builds the packages. It runs where the private repositories can be read |
+| [`build.py`](build.py) | Builds the packages. It runs where every component can be read, the private ones too |
 | [`package/`](package) | What goes into each package: the installer, the manager `digital-mind`, and the guide |
 | [`rehearse.py`](rehearse.py) | Drives a built package through its whole life, on the machine it runs on |
 | [`tests/`](tests) | The builder and manager with small stand-ins, for a machine that cannot read the private components |
@@ -24,7 +24,7 @@ PYTHON distribution/rehearse.py DIR/digital-mind-VERSION-linux-x64.tar.gz
 To make a new version, change the revisions and the version in `components.json`. The build stops if Abigail was tested with other suppliers, and if a component's source
 seems to hold a credential, or a person's own folder or address. The same revisions give the same bytes.
 
-**The packages hold private components. Do not attach them to a release of this repository, which is public.** They are released in the private repository `gellsmore-svg/Noah`.
+**The packages hold private components. Do not attach them to a release of this repository, which is public.** They are released in `gellsmore-svg/Noah`, which is private.
 Nothing here holds their source: only their names and revisions.
 
 ## What a package holds

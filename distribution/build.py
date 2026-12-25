@@ -3,7 +3,7 @@
     python distribution/build.py --out DIR                       # both platforms, components fetched from GitHub
     python distribution/build.py --out DIR --clones ~/domains    # the same revisions, read from local clones
 
-This runs where the private repositories can be read. The packages need no repository, no Git and no Python on the
+This runs where every component can be read, the private ones too. The packages need no repository, no Git and no Python on the
 machine they are installed on. A package holds the source of each component at the revision in ``components.json``, a
 Python of its own, and ``manifest.json``, which names every revision and the SHA-256 of every file. The build stops if
 a component's revisions disagree, or if anything that looks like a credential or a person's own folder is in the source.
