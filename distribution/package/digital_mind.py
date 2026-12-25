@@ -1,0 +1,519 @@
+"""Install, upgrade, check, take back and remove the Digital Mind's software. Minds are kept elsewhere and stay whole.
+
+    ROOT/versions/0.4.0/   one whole version: its Python, Abigail, Noah, suppliers and manifest
+    ROOT/current           a link to the version in use. Switching it is the only step that changes what runs
+    ROOT/bin/              abigail, noah and digital-mind, which follow that link
+    ROOT/installed.json    what was installed when, and which copies of minds were made
+
+A new version is checked, tried on a mind of its own, and tried on a copy of every mind here before it is switched to.
+Anything that fails before the switch leaves the present version as it was.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+WINDOWS = sys.platform == "win32"
+PYTHON = "python/python.exe" if WINDOWS else "python/bin/python3"
+COMMANDS = {"abigail": "abigail.py", "noah": "noah.py", "digital-mind": "digital_mind.py"}
+
+
+class Stop(Exception):
+    """Something that a person has to know before going on."""
+
+
+def say(text: str) -> None:
+    print(text, flush=True)
+
+
+def root() -> Path:
+    if given := os.environ.get("DIGITAL_MIND_ROOT"):
+        return Path(given).expanduser().absolute()
+    if WINDOWS:
+        return Path(os.environ["LOCALAPPDATA"]) / "DigitalMind"
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "digital-mind"
+
+
+def minds() -> Path:
+    return Path(os.environ.get("ABIGAIL_HOME") or Path.home() / ".abigail").expanduser()
+
+
+def manifest(version: Path) -> dict:
+    data = json.loads((version / "manifest.json").read_text(encoding="utf-8"))
+    if data.get("format") != "noa-distribution/1" or data.get("name") != "digital-mind":
+        raise Stop(f"{version} is not a Digital Mind package.")
+    return data
+
+
+def number(version: str) -> tuple:
+    return tuple(int(part) if part.isdigit() else 0 for part in version.split("."))
+
+
+def state(place: Path) -> dict:
+    path = place / "installed.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"format": "digital-mind-installed/1", "current": None, "previous": None, "history": []}
+
+
+def keep(place: Path, data: dict) -> None:
+    temporary = place / f".installed-{os.getpid()}"
+    with open(temporary, "w", encoding="utf-8") as out:
+        json.dump(data, out, indent=1)
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(temporary, place / "installed.json")
+
+
+@contextlib.contextmanager
+def alone(place: Path):
+    """One installation at a time. The lock goes with the process, however it ends."""
+    place.mkdir(parents=True, exist_ok=True)
+    with open(place / ".lock", "a+") as lock:
+        try:
+            if WINDOWS:
+                import msvcrt
+
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise Stop("Another installation is running. Wait until it has finished.") from error
+        yield
+
+
+def patiently(act):
+    """On Windows a virus scanner may hold a file that was just written or run for a moment."""
+    until = time.monotonic() + (30 if WINDOWS else 0)
+    while True:
+        try:
+            return act()
+        except PermissionError:
+            if time.monotonic() > until:
+                raise
+            time.sleep(0.2)
+
+
+def current(place: Path) -> str | None:
+    """The version that the link leads to. The link itself is what counts, whatever was written down."""
+    link = place / "current"
+    return link.resolve().name if (link / "manifest.json").is_file() else None
+
+
+def switch(place: Path, version: str) -> None:
+    """Make one installed version the one in use."""
+    link, target = place / "current", place / "versions" / version
+    if not WINDOWS:
+        temporary = place / f".current-{os.getpid()}"
+        temporary.unlink(missing_ok=True)
+        temporary.symlink_to(Path("versions") / version)
+        os.replace(temporary, link)
+        return
+    import _winapi  # a junction needs no administrator, and a symbolic link does
+
+    before = link.resolve() if os.path.lexists(link) else None
+    if before:
+        os.rmdir(link)
+    try:
+        _winapi.CreateJunction(str(target), str(link))
+    except OSError:
+        if before and before.is_dir():
+            _winapi.CreateJunction(str(before), str(link))
+        raise
+
+
+def run(version: Path, script: str, *arguments: str, home: Path | None = None, given: str | None = None, wait: float = 600) -> str:
+    """One command of one version, with nothing of this environment that could change which mind it means."""
+    environment = {name: value for name, value in os.environ.items() if not name.startswith("ABIGAIL_") or name == "ABIGAIL_HOME"}
+    if home is not None:
+        environment["ABIGAIL_HOME"] = str(home)
+    done = subprocess.run([str(version / PYTHON), "-I", "-X", "utf8", str(version / script), *arguments], input=given or "", capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", env=environment, timeout=wait)
+    if done.returncode:
+        said = (done.stderr.strip() or done.stdout.strip() or "It said nothing.").splitlines()
+        raise Stop(f"'{Path(script).stem} {' '.join(arguments[:4])}' failed: {said[-1]}")
+    return done.stdout
+
+
+# --- checks ---------------------------------------------------------------------------
+
+def verify(version: Path) -> dict:
+    """That every file is there and is the one that was built. Compiled files, and nothing else, may have been added."""
+    data = manifest(version)
+    ours = ("windows" if WINDOWS else "linux") + "-x64"
+    if data["platform"] != ours:
+        raise Stop(f"This package is for {data['platform']}, and this machine needs {ours}.")
+    wrong = [name for name, expected in data["files"].items()
+             if not (version / name).is_file() or hashlib.sha256((version / name).read_bytes()).hexdigest() != expected]
+    added = [path.relative_to(version).as_posix() for path in version.rglob("*")
+             if path.is_file() and "__pycache__" not in path.parts and path.relative_to(version).as_posix() not in {*data["files"], "manifest.json"}]
+    if wrong or added:
+        raise Stop(f"The package is damaged or was changed: {', '.join((wrong + added)[:5])}. Get it again.")
+    return data
+
+
+def tried(version: Path) -> None:
+    """Begin a mind for this alone, use it once, and look at it."""
+    with tempfile.TemporaryDirectory(prefix="digital-mind-trial-", ignore_cleanup_errors=True) as temporary:
+        home = Path(temporary)
+        run(version, "abigail.py", "new", "trial", "--domain", "Trying the installation", "--participant", "Trial", "--trial", home=home)
+        run(version, "abigail.py", "hook", home=home, given=json.dumps(
+            {"hook_event_name": "UserPromptSubmit", "session_id": "trial", "turn_id": "1", "prompt": "Is everything here?"}))
+        held(version, "trial", home)
+        seen = json.loads(run(version, "abigail.py", "view", home=home, given='{"id": 1, "op": "hello"}\n'))
+        if not seen["ok"]:
+            raise Stop(f"The trial mind could not be shown: {seen['error']}")
+        missing = [row["name"] for row in seen["result"]["components"] if not row["available"]]
+        if missing:
+            raise Stop(f"These parts could not be used: {', '.join(missing)}.")
+        run(version, "noah.py", "--version", home=home)
+
+
+def held(version: Path, name: str, home: Path | None = None) -> dict:
+    """How much a mind holds, after its whole record was read again and checked."""
+    found = json.loads(run(version, "abigail.py", "--mind", name, "doctor", home=home))
+    if found["store"].get("index_matches_log") is not True:
+        raise Stop(f"The records of the mind '{name}' do not check out.")
+    tasks = found.get("tasks")
+    return {"memories": found["store"]["memories"], "revision": found["store"]["revision"],
+            "tasks": {key: value for key, value in tasks.items() if key != "not_yet_followed"} if isinstance(tasks, dict) else tasks}
+
+
+def names(version: Path) -> list[str]:
+    return [row["name"] for row in json.loads(run(version, "abigail.py", "minds", "--json"))]
+
+
+def carry(new: Path, old: Path | None, to: str) -> list[dict]:
+    """Save every mind here, and open a copy of each with the new version. The minds themselves are only read."""
+    done = []
+    for name in names(new):
+        folder = minds() / "backups"
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        saved = folder / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-before-{to}.tgz"
+        for by in filter(None, (old, new)):  # the version in use may be what is broken
+            with contextlib.suppress(Stop):
+                run(by, "abigail.py", "--mind", name, "backup", str(saved))
+                break
+            saved.unlink(missing_ok=True)
+        else:
+            raise Stop(f"The mind '{name}' could not be saved, so nothing was changed.")
+        with tempfile.TemporaryDirectory(prefix="digital-mind-copy-", ignore_cleanup_errors=True) as temporary:
+            home = Path(temporary)
+            run(new, "abigail.py", "restore", str(saved), "--as", name, home=home)
+            before = None
+            with contextlib.suppress(Stop):
+                before = held(old, name, home) if old else None
+            run(new, "abigail.py", "--mind", name, "setup", home=home)
+            after = held(new, name, home)
+            if before and after["memories"] != before["memories"] or before and after["tasks"] != before["tasks"]:
+                raise Stop(f"A copy of the mind '{name}' did not come through whole. It held {before}, and then {after}.")
+        say(f"  The mind '{name}' was saved in {saved}, and a copy of it opens: {after['memories']} memories.")
+        done.append({"mind": name, "saved": str(saved), **after})
+    return done
+
+
+# --- what a person asks for -------------------------------------------------------------
+
+def unpack(source: Path, place: Path) -> Path:
+    """The version folder inside an archive, unpacked beside the others."""
+    beside = source.with_name("SHA256SUMS")
+    if beside.is_file():
+        listed = dict(reversed(line.split(maxsplit=1)) for line in beside.read_text().splitlines() if line.strip())
+        if source.name in listed and hashlib.sha256(source.read_bytes()).hexdigest() != listed[source.name]:
+            raise Stop(f"{source.name} is not the file that SHA256SUMS names. Get it again.")
+    target = Path(tempfile.mkdtemp(prefix=".unpacked-", dir=place))
+    try:
+        if zipfile.is_zipfile(source):
+            with zipfile.ZipFile(source) as archive:
+                archive.extractall(target)
+        else:
+            with tarfile.open(source) as archive:
+                archive.extractall(target, filter="data")
+        found = [path for path in target.iterdir() if (path / "manifest.json").is_file()]
+        if len(found) != 1:
+            raise Stop(f"{source} is not a Digital Mind package.")
+        return found[0]
+    except (OSError, tarfile.TarError, zipfile.BadZipFile, EOFError) as error:
+        shutil.rmtree(target, ignore_errors=True)
+        raise Stop(f"{source} could not be unpacked: {error}") from error
+    except Stop:
+        shutil.rmtree(target, ignore_errors=True)
+        raise
+
+
+def install(args) -> None:
+    """Install the package that this file is part of, or go up to it."""
+    place = root()
+    if place.is_relative_to(minds()) or minds().is_relative_to(place):
+        raise Stop(f"The software cannot share a folder with the minds in {minds()}.")
+    with alone(place):
+        say("Checking the package.")
+        data, was = verify(HERE), current(place)
+        version, old = data["version"], place / "versions" / was if was else None
+        if was and number(version) < number(was):
+            raise Stop(f"Version {was} is installed, and this package is the older {version}. 'digital-mind rollback' goes back to the version before.")
+        if old and data["data"]["writes"] not in manifest(old)["data"]["reads"]:
+            say(f"  Version {was} cannot read what {version} writes. To go back later, restore the copies that are made now.")
+        needed = 3 * sum(path.stat().st_size for path in HERE.rglob("*") if path.is_file())
+        if (free := shutil.disk_usage(place).free) < needed:
+            raise Stop(f"There is {free // 10**6} MB free where {place} is, and this needs {needed // 10**6} MB. Nothing was changed.")
+        incoming, target = Path(tempfile.mkdtemp(prefix=".incoming-", dir=place)), place / "versions" / version
+        aside = None
+        try:
+            new = incoming / version
+            shutil.copytree(HERE, new, ignore=shutil.ignore_patterns("__pycache__"))
+            verify(new)
+            say("Trying it on a mind made for this.")
+            tried(new)
+            say("Trying it on copies of the minds that are here." if names(new) else "There are no minds here yet.")
+            carried = carry(new, old, version)
+            target.parent.mkdir(exist_ok=True)
+            if target.exists():  # the same version again, to repair it
+                aside = place / f".replaced-{int(time.time())}"
+                os.replace(target, aside)
+            patiently(lambda: os.replace(new, target))
+            switch(place, version)
+        except BaseException:
+            if aside and aside.exists() and not target.exists():
+                os.replace(aside, target)
+            if was and current(place) != was and (place / "versions" / was).is_dir():
+                switch(place, was)
+            raise
+        finally:
+            for path in (incoming, aside):
+                if path:
+                    shutil.rmtree(path, ignore_errors=True)
+        record = state(place)
+        before = was if was and was != version else record["previous"]
+        record |= {"current": version, "previous": before}
+        record["history"].append({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "what": "repaired" if was == version else "upgraded" if was else "installed",
+                                  "version": version, "from": was, "minds": carried})
+        keep(place, record)
+        told = launchers(place, record, args.no_path)
+        for name in [row["mind"] for row in carried]:
+            try:
+                run(target, "abigail.py", "--mind", name, "setup")
+            except Stop as error:
+                say(f"The mind '{name}' needs attention: {error} 'digital-mind rollback' goes back.")
+        prune(place, record)
+    say(f"\nDigital Mind {version} is ready." + (f" It replaces {was}, which 'digital-mind rollback' brings back." if was and was != version else ""))
+    say(told)
+    if not carried:
+        say("Begin a mind:\n  abigail new personal --domain \"My own research and projects\" --participant YOUR-NAME")
+    say(f"Then read {place / 'current' / 'GETTING-STARTED.md'}")
+
+
+def launchers(place: Path, record: dict, no_path: bool) -> str:
+    """The three commands, and a way to find them."""
+    folder = place / "bin"
+    folder.mkdir(exist_ok=True)
+    for name, script in COMMANDS.items():
+        path, tail = folder / (name + (".cmd" if WINDOWS else "")), script
+        if WINDOWS:
+            text = f'@"%~dp0..\\current\\python\\python.exe" -I -X utf8 "%~dp0..\\current\\{tail}" %*\r\n'
+        else:
+            text = ('#!/bin/sh\nhere=$(dirname -- "$(readlink -f -- "$0")")/../current\n'
+                    f'exec "$here/python/bin/python3" -I -X utf8 "$here/{tail}" "$@"\n')
+        temporary = path.with_name(path.name + ".new")
+        temporary.write_text(text, encoding="utf-8", newline="")
+        temporary.chmod(0o755)
+        os.replace(temporary, path)
+    if no_path:
+        return f"The commands are in {folder}"
+    if WINDOWS:
+        if user_path(folder, add=True):
+            record["path"] = True
+            keep(place, record)
+        return "Open a new terminal, so that it finds the commands abigail, noah and digital-mind."
+    links = Path.home() / ".local" / "bin"
+    links.mkdir(parents=True, exist_ok=True)
+    others = []
+    for name in COMMANDS:
+        link = links / name
+        if os.path.lexists(link) and not (link.is_symlink() and Path(os.readlink(link)).parent == folder):
+            others.append(name)
+        else:
+            link.unlink(missing_ok=True)
+            link.symlink_to(folder / name)
+    told = "" if str(links) in os.environ.get("PATH", "").split(os.pathsep) else f"Open a new terminal. If it does not find the commands, add {links} to your PATH.\n"
+    return told + (f"There is already another {' and '.join(others)} in {links}, which was left alone. Use {folder} instead." if others else "The commands are abigail, noah and digital-mind.")
+
+
+def user_path(folder: Path, *, add: bool, where: str = "Environment") -> bool:
+    """Put a folder on this Windows user's own path, or take it off. Whether anything changed."""
+    import ctypes
+    import winreg
+
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, where, 0, winreg.KEY_READ | winreg.KEY_WRITE) as key:
+        try:
+            value, kind = winreg.QueryValueEx(key, "Path")
+        except FileNotFoundError:
+            value, kind = "", winreg.REG_EXPAND_SZ
+        parts = [part for part in value.split(";") if part]
+        here = [part for part in parts if part.rstrip("\\").lower() == str(folder).lower()]
+        if add == bool(here):
+            return False
+        parts = [*parts, str(folder)] if add else [part for part in parts if part not in here]
+        winreg.SetValueEx(key, "Path", 0, kind, ";".join(parts))
+    ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "Environment", 2, 2000, None)  # so that new terminals see it
+    return True
+
+
+def prune(place: Path, record: dict) -> None:
+    """Keep this version and the one before it. What a session still has open stays until the next time."""
+    for path in (place / "versions").iterdir():
+        if path.name not in (record["current"], record["previous"]):
+            shutil.rmtree(path, ignore_errors=True)
+    for path in [*place.glob(".incoming-*"), *place.glob(".unpacked-*"), *place.glob(".replaced-*")]:
+        if path.exists() and not HERE.is_relative_to(path):
+            shutil.rmtree(path, ignore_errors=True)
+
+
+def upgrade(args) -> None:
+    """Unpack a newer package, and let it install itself."""
+    place = root()
+    place.mkdir(parents=True, exist_ok=True)
+    source = args.file.expanduser().resolve()
+    if source.is_dir():
+        new, clear = source, None
+    else:
+        new = unpack(source, place)
+        clear = new.parent
+    try:
+        verify(new)
+        if not WINDOWS:
+            for name in manifest(new)["programs"]:
+                (new / name).chmod(0o755)
+        command = [str(new / PYTHON), "-I", "-X", "utf8", str(new / "digital_mind.py"), "install", *(["--no-path"] if args.no_path else [])]
+        code = subprocess.run(command).returncode
+    finally:
+        if clear:
+            shutil.rmtree(clear, ignore_errors=True)
+    if code:
+        sys.exit(code)
+
+
+def rollback(_args) -> None:
+    """Go back to the version before, if it can read the minds as they are now."""
+    place = root()
+    with alone(place):
+        record, was = state(place), current(place)
+        before = record["previous"]
+        if not before or not (place / "versions" / before / "manifest.json").is_file():
+            raise Stop("There is no earlier version here to go back to.")
+        old = place / "versions" / before
+        verify(old)
+        if was and manifest(place / "versions" / was)["data"]["writes"] not in manifest(old)["data"]["reads"]:
+            saved = [row["saved"] for row in record["history"][-1].get("minds", [])]
+            raise Stop(f"Version {before} cannot read what {was} has written, so nothing was changed. These copies are from before: {', '.join(saved) or 'none'}.")
+        for name in names(old):
+            say(f"  {before} opens the mind '{name}': {held(old, name)['memories']} memories.")
+        switch(place, before)
+        record |= {"current": before, "previous": was}
+        record["history"].append({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "what": "went back", "version": before, "from": was})
+        keep(place, record)
+        for name in names(old):
+            run(old, "abigail.py", "--mind", name, "setup")
+    say(f"Digital Mind {before} is in use again. The minds are as they were, with everything they learned since.")
+
+
+def status(args) -> None:
+    """What is installed, and whether it and every mind are sound."""
+    place = root()
+    version = current(place)
+    if version is None:
+        raise Stop(f"Nothing is installed in {place}, or its 'current' link is broken. Run the installer again. Your minds are not affected.")
+    here, record, problems = place / "versions" / version, state(place), []
+    try:
+        data = verify(here)
+    except Stop as error:
+        data, problems = manifest(here), [str(error)]
+    found = {"version": version, "platform": data["platform"], "folder": str(here), "previous": record["previous"], "minds_folder": str(minds()),
+             "components": {name: f"{row['version']} ({row['revision'][:12]})" for name, row in data["components"].items()},
+             "python": data["python"]["version"], "optional": data["optional"], "minds": []}
+    for name in names(here):
+        try:
+            found["minds"].append({"name": name, **held(here, name)})
+        except Stop as error:
+            found["minds"].append({"name": name, "problem": str(error)})
+            problems.append(str(error))
+    found |= {"hosts": {name: bool(shutil.which(program)) for name, program in (("Claude Code", "claude"), ("Codex", "codex"), ("Kiro CLI", "kiro-cli"))},
+              "problems": problems}
+    if args.json:
+        say(json.dumps(found, indent=2))
+    else:
+        say(f"Digital Mind {version} on {data['platform']}, in {place}")
+        say("  " + ", ".join(f"{name} {row['version']}" for name, row in data["components"].items()) + f", Python {found['python']}")
+        for row in found["minds"]:
+            say(f"  Mind '{row['name']}': " + (row.get("problem") or f"{row['memories']} memories, and its records check out."))
+        say("  AI hosts found: " + (", ".join(name for name, there in found["hosts"].items() if there) or "none"))
+        say(f"  Minds are kept in {minds()}" + ("" if found["minds"] else ", where there are none yet"))
+        say("\n".join(["Something is wrong:", *problems]) if problems else "Everything is in order.")
+    if problems:
+        sys.exit(1)
+
+
+def remove(args) -> None:
+    """Take away the software, and nothing else."""
+    place = root()
+    if not (place / "installed.json").is_file():
+        raise Stop(f"Nothing is installed in {place}.")
+    if minds().is_relative_to(place):
+        raise Stop("The minds are inside the software's folder, so nothing was removed.")
+    if not args.yes:
+        raise Stop(f"This removes {place} and the three commands. The minds in {minds()} stay. To do it: digital-mind remove --yes")
+    with alone(place):
+        if WINDOWS:
+            user_path(place / "bin", add=False)
+        else:
+            for name in COMMANDS:
+                link = Path.home() / ".local" / "bin" / name
+                if link.is_symlink() and Path(os.readlink(link)).parent == place / "bin":
+                    link.unlink()
+        if WINDOWS:
+            os.rmdir(place / "current")  # the link only
+        else:
+            shutil.rmtree(place)
+    say(f"The software is removed. Your minds are still in {minds()}. Projects connected to Kiro still name it: delete their .kiro/hooks/abigail.json.")
+    if WINDOWS:  # a running program cannot delete itself, so this is done once it has ended
+        subprocess.Popen(f'cmd.exe /d /c "ping -n 4 127.0.0.1 >nul & rmdir /s /q "{place}""', creationflags=0x08000000 | 0x00000200, cwd=str(Path.home()),
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="digital-mind", description="Look after the Digital Mind's software. Your minds are kept apart from it.")
+    actions = parser.add_subparsers(dest="action", required=True)
+    put = actions.add_parser("install", help="Install the package that this command is part of.")
+    put.add_argument("--no-path", action="store_true", help="Do not make the commands available everywhere.")
+    actions.add_parser("status", help="Check what is installed, and every mind.").add_argument("--json", action="store_true")
+    up = actions.add_parser("upgrade", help="Go to the version in a downloaded package.")
+    up.add_argument("file", type=Path)
+    up.add_argument("--no-path", action="store_true")
+    actions.add_parser("rollback", help="Go back to the version before.")
+    actions.add_parser("remove", help="Remove the software. Minds stay.").add_argument("--yes", action="store_true")
+    args = parser.parse_args()
+    try:
+        {"install": install, "status": status, "upgrade": upgrade, "rollback": rollback, "remove": remove}[args.action](args)
+    except (Stop, subprocess.TimeoutExpired) as error:
+        sys.exit(f"digital-mind: {error}")
+    except (OSError, ValueError, KeyError, TypeError) as error:  # whatever it was, say where it leaves the person
+        what = str(error) if isinstance(error, OSError) else f"Something unexpected was answered ({type(error).__name__}: {error})"
+        sys.exit(f"digital-mind: {what}. " + ("The version that was in use still is." if current(root()) else "Nothing was installed."))
+
+
+if __name__ == "__main__":
+    main()

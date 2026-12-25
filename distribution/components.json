@@ -1,0 +1,31 @@
+{
+  "format": "noa-components/1",
+  "name": "digital-mind",
+  "version": "0.4.0",
+  "data": {"writes": 1, "reads": [1]},
+  "components": {
+    "abigail": {"repository": "gellsmore-svg/Abigail", "revision": "9de69d78ac0e45fcd89249986b4d162fdad820e7"},
+    "noah": {"repository": "gellsmore-svg/Noah", "revision": "c1f383a5a7617fa3b2ca08584a2ba8f5f88586ec"},
+    "tirzah": {"repository": "gellsmore-svg/Tirzah", "revision": "f061df927f58f19011dfa754b8ab70bb2b0b7d30"},
+    "keturah": {"repository": "gellsmore-svg/Keturah", "revision": "592f12d1bfb6bae902ecc6a200be25cd526e6734"},
+    "mahalath": {"repository": "gellsmore-svg/Mahalath", "revision": "4b0a02c586c0512e3057bc537991e5de4e262a10"},
+    "milcah": {"repository": "gellsmore-svg/Milcah", "revision": "a53992c33d3cabb5c374d509ac0dded362978833"},
+    "deborah": {"repository": "gellsmore-svg/Deborah", "revision": "6a97049cdd7918a64d185d0aa1bd0d2a977366d2"},
+    "jethro": {"repository": "gellsmore-svg/Jethro", "revision": "6bf3627e66a99c9ef0f017ed2349163c4214e6b4"}
+  },
+  "optional": {
+    "ed": "Evidence from the biblical text and its languages. It is installed separately, with its corpus. Connect it with: abigail setup --ed PROGRAM --ed-corpus DATABASE"
+  },
+  "python": {
+    "windows-x64": {
+      "version": "3.13.17",
+      "url": "https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip",
+      "sha256": "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38"
+    },
+    "linux-x64": {
+      "version": "3.13.17",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.13.17%2B20261021-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+      "sha256": "f829adc9d888e76c8801b4799ed444188d35239fcae3a9808a99ec5cb0d8d92c"
+    }
+  }
+}
