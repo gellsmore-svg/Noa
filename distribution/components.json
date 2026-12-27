@@ -4,7 +4,7 @@
   "version": "0.6.1",
   "data": {"writes": 1, "reads": [1]},
   "components": {
-    "abigail": {"repository": "gellsmore-svg/Abigail", "revision": "ad69b5c8d578ecbdf2794e064ce413d2c13bf7dd"},
+    "abigail": {"repository": "gellsmore-svg/Abigail", "revision": "432bed7c9ba51afc5b7c56c4374eadfd519de381"},
     "noah": {"repository": "gellsmore-svg/Noah", "revision": "bd93fecc6398b532a259bf41ffd58a5768b2eab8"},
     "tirzah": {"repository": "gellsmore-svg/Tirzah", "revision": "f061df927f58f19011dfa754b8ab70bb2b0b7d30"},
     "keturah": {"repository": "gellsmore-svg/Keturah", "revision": "592f12d1bfb6bae902ecc6a200be25cd526e6734"},
