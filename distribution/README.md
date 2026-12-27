@@ -9,6 +9,7 @@ The rest of Noa sets up services such as MongoDB and a job queue. A Digital Mind
 |---|---|
 | [`components.json`](components.json) | The lock: a revision for each component, the Python for each platform with its SHA-256, and which data formats this version writes and reads |
 | [`build.py`](build.py) | Builds the packages. It fetches every component at its locked revision |
+| [`update.ps1`](update.ps1) | What a person on Windows runs to upgrade and start. It is published beside the packages, and finds the latest release |
 | [`package/`](package) | What goes into each package: the installer, the manager `digital-mind`, and the guide |
 | [`rehearse.py`](rehearse.py) | Drives a built package through its whole life, on the machine it runs on |
 | [`tests/`](tests) | The builder and manager with small stand-ins, which need no component at all |

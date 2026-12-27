@@ -349,3 +349,12 @@ def test_a_full_disk_is_found_before_anything_is_changed(tmp_path, monkeypatch):
     with pytest.raises(module.Stop, match="Nothing was changed"):
         module.install(None)
     assert not (tmp_path / "root" / "versions").exists()
+
+
+def test_the_windows_command_can_be_read_by_every_powershell():
+    text = (HERE / "update.ps1").read_text(encoding="ascii")  # Windows PowerShell takes anything else for another encoding
+    assert not [line for line in text.splitlines() if line.strip().startswith("exit")]  # it would close the window that it was typed in
+    if shutil.which("pwsh"):
+        parse = f"$e = $null; [void][Management.Automation.Language.Parser]::ParseFile('{HERE / 'update.ps1'}', [ref]$null, [ref]$e); $e.Count"
+        done = subprocess.run(["pwsh", "-NoProfile", "-Command", parse], capture_output=True, text=True, check=True)
+        assert done.stdout.strip() == "0", done.stdout

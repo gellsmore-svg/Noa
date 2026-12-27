@@ -1,10 +1,10 @@
 {
   "format": "noa-components/1",
   "name": "digital-mind",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "data": {"writes": 1, "reads": [1]},
   "components": {
-    "abigail": {"repository": "gellsmore-svg/Abigail", "revision": "4b4b99f6da31050e2dda10ba9fcb5022525a3df5"},
+    "abigail": {"repository": "gellsmore-svg/Abigail", "revision": "ad69b5c8d578ecbdf2794e064ce413d2c13bf7dd"},
     "noah": {"repository": "gellsmore-svg/Noah", "revision": "bd93fecc6398b532a259bf41ffd58a5768b2eab8"},
     "tirzah": {"repository": "gellsmore-svg/Tirzah", "revision": "f061df927f58f19011dfa754b8ab70bb2b0b7d30"},
     "keturah": {"repository": "gellsmore-svg/Keturah", "revision": "592f12d1bfb6bae902ecc6a200be25cd526e6734"},

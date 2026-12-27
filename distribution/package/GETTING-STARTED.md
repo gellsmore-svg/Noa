@@ -10,11 +10,11 @@ You need one AI host: Claude Code, Codex or Kiro. You do not need Python, Git or
 **Linux, or Windows inside WSL**
 
 ```bash
-tar xzf digital-mind-0.6.0-linux-x64.tar.gz
-./digital-mind-0.6.0/install.sh
+tar xzf digital-mind-0.6.1-linux-x64.tar.gz
+./digital-mind-0.6.1/install.sh
 ```
 
-**Windows**: unpack `digital-mind-0.6.0-windows-x64.zip` with Explorer, and run `install.cmd` in the folder.
+**Windows**: unpack `digital-mind-0.6.1-windows-x64.zip` with Explorer, and run `install.cmd` in the folder.
 
 **Without installing**, on either: unpack it into a folder of its own, and run `digital-mind portable` in the unpacked folder (`./digital-mind portable` on Linux). The minds are then kept
 beside it in `digital-mind-data`, and you use the commands in that folder. Everything moves when you move the folder that holds both.
@@ -103,6 +103,12 @@ This puts `START-HERE.md` in the folder. Show it to the other assistant, and ask
 abigail --mind personal exchange automatic on --host claude --fallback codex   # leave --fallback out to use one host only
 abigail --mind personal exchange start
 abigail --mind personal exchange at-login on                                   # so that it is there after a restart
+```
+
+`abigail --mind personal exchange check` says whether everything is in place. **On Windows, one command does all of this**, and brings the software up to date too. It keeps your minds, folders and settings, and can be run again:
+
+```powershell
+irm https://github.com/gellsmore-svg/Noah/releases/latest/download/update.ps1 | iex
 ```
 
 From then on there is nothing to do on this computer. A conversation that arrives in `Inbox` is taken in by your AI host, with your own sign-in, and an answer goes to `Outbox`:
