@@ -10,13 +10,16 @@ You need one AI host: Claude Code, Codex or Kiro. You do not need Python, Git or
 **Linux, or Windows inside WSL**
 
 ```bash
-tar xzf digital-mind-0.4.0-linux-x64.tar.gz
-./digital-mind-0.4.0/install.sh
+tar xzf digital-mind-0.5.0-linux-x64.tar.gz
+./digital-mind-0.5.0/install.sh
 ```
 
-**Windows**: unpack `digital-mind-0.4.0-windows-x64.zip` with Explorer, and run `install.cmd` in the folder.
+**Windows**: unpack `digital-mind-0.5.0-windows-x64.zip` with Explorer, and run `install.cmd` in the folder.
 
-Open a new terminal. `digital-mind status` says whether everything is in order.
+**Without installing**, on either: unpack it into a folder of its own, and run `digital-mind portable` in the unpacked folder (`./digital-mind portable` on Linux). The minds are then kept
+beside it in `digital-mind-data`, and you use the commands in that folder. Everything moves when you move the folder that holds both.
+
+If you installed it, open a new terminal. `digital-mind status` says whether everything is in order.
 
 On a machine that your employer manages, ask whether you may install programs in your own folder. If Windows refuses to run it,
 leave it at that and ask your IT department. Do not work around it.
@@ -85,6 +88,25 @@ for secrets, and everyone who can use your account on this machine can read all 
 `abigail use work` makes it the one that opens. `abigail minds` lists them. To try something out, begin one with `--trial`: only those can be deleted
 by a command, `abigail discard NAME`.
 
+## Bring in what you talked about elsewhere
+
+If you also think things through with another assistant, such as ChatGPT on your phone, a folder can carry those conversations to one mind, and briefings back. It may be a folder that Google Drive
+or OneDrive keeps in step.
+
+```bash
+abigail --mind personal exchange connect "FOLDER"
+```
+
+This puts `START-HERE.md` in the folder. Show it to the other assistant, and ask it to send a conversation as that file says. Then:
+
+```bash
+abigail --mind personal exchange inbox                                  # what arrived
+abigail --mind personal exchange process                                # have Abigail take it in
+abigail --mind personal exchange brief --about "A FEW TELLING WORDS"    # what a briefing would say. --send puts it in Outbox
+```
+
+Whoever can read that folder can read what is in it, the company that keeps it in step included.
+
 ## Kiro
 
 ```bash
@@ -104,8 +126,9 @@ and for tasks. In Kiro CLI, `abigail kiro --ask-afterwards` also has it asked af
 | Bring it back | `abigail restore FILE.tgz --as personal`. It is the same mind, so the present one has to be moved away first |
 | Go to a new version | `digital-mind upgrade FILE`. Close open sessions first |
 | Go back a version | `digital-mind rollback` |
+| After an interruption | `digital-mind recover` |
 | Check everything | `digital-mind status` |
 | Remove the software | `digital-mind remove`. Your minds stay |
 
-An upgrade saves every mind in `~/.abigail/backups` first, and tries the new version on copies. If anything fails, the version you had stays.
+An upgrade saves every mind in `~/.abigail/backups` first, and tries the new version on copies. If anything fails, even after the switch, the version you had is in use again, with your minds.
 A copy holds everything that the mind does. Keep it where you would keep a diary.

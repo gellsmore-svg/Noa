@@ -1,10 +1,11 @@
 """Drive a built package through its whole life, on the machine this runs on, in a folder of its own.
 
-    PYTHON rehearse.py PACKAGE [--part failures|life]
+    PYTHON rehearse.py PACKAGE [--part failures|undone|life|portable|exchange|earlier] [--from EARLIER-PACKAGE]
 
 It uses the real package and no stand-in. A later version, and packages with faults, are made from it by changing single
 files. No AI host and no model takes part: what is said and kept goes through the hook and the tool server that a host uses.
-Nothing outside the folder it makes is touched. The two parts are independent, and can run side by side.
+Nothing outside the folder it makes is touched. The parts are independent, and can run side by side. With --from, the upgrade
+and the way back are done with the real earlier release too.
 """
 
 import argparse
@@ -31,6 +32,7 @@ def check(what, true, said=""):
 
 class Rehearsal:
     def __init__(self, package: Path, folder: Path):
+        folder.mkdir(exist_ok=True)
         self.archive, self.folder = package, folder
         self.root, self.home = folder / "the software", folder / "minds"
         self.environment = {name: value for name, value in os.environ.items() if not name.startswith(("ABIGAIL_", "PYTHON"))}
@@ -89,6 +91,9 @@ class Rehearsal:
             {"hook_event_name": "UserPromptSubmit", "session_id": session, "turn_id": turn, "prompt": prompt})).stdout
         return json.loads(said)["hookSpecificOutput"]["additionalContext"]
 
+    def program(self) -> Path:
+        return self.root / "current"
+
     def server(self, mind):
         return Server(self, mind)
 
@@ -109,8 +114,8 @@ class Server:
     """Abigail's tool server, as a host starts it, and as a session that stays open."""
 
     def __init__(self, rehearsal, mind):
-        self.process = subprocess.Popen([str(rehearsal.root / "current" / "python" / ("python.exe" if WINDOWS else "bin/python3")), "-I", "-X", "utf8",
-                                         str(rehearsal.root / "current" / "abigail.py"), "--mind", mind, "mcp", "--everything"],
+        self.process = subprocess.Popen([str(rehearsal.program() / "python" / ("python.exe" if WINDOWS else "bin/python3")), "-I", "-X", "utf8",
+                                         str(rehearsal.program() / "abigail.py"), "--mind", mind, "mcp", "--everything"],
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                                         env=rehearsal.environment)
         self.number = 0
@@ -183,6 +188,134 @@ def failures(r):
     check("nothing is left lying about", not left and [path.name for path in (r.root / "versions").iterdir()] == [r.version], str(left))
 
 
+def status(r, ok=True):
+    return json.loads(r.tool("digital-mind", "status", "--json", ok=ok).stdout)
+
+
+LIVE = '        if args.action == "setup":\n'
+
+
+def undone(r):
+    """What happens after the switch goes wrong, and is undone."""
+    begin(r)
+    trial = 'if args.action == "setup" and not any(name in str(mind.home) for name in ("digital-mind-copy-", "digital-mind-trial-")):\n            '
+    for what, version, does, said in (
+            ("a mind that cannot be made ready after the switch", "9.0.3", 'raise ValueError("no room for this")\n', "no room for this"),
+            ("a mind that the new version spoils after the switch", "9.0.4", '(mind.home / "log" / "records.jsonl").write_text("spoiled")\n            raise ValueError("stopped")\n', "brought back from the copy")):
+        place = r.variant("late", version, {"lib/abigail/everyday.py": (LIVE, f"        {trial}{does}{LIVE}")})
+        done = r.install(place, ok=False)
+        shutil.rmtree(place)
+        now = status(r)
+        check(f"{what} brings {r.version} and both minds back", done.returncode != 0 and said in done.stderr and "is ready." not in done.stdout and now["version"] == r.version
+              and [row["memories"] for row in now["minds"]] == [1, 1] and not now["problems"] and BOAT in r.message("personal", "Is the boat wet?", session=version), done.stdout[-900:] + done.stderr[-900:] + str(now))
+
+    # The process is killed just after the switch, while the minds are being made ready.
+    slow = r.variant("slow", "9.0.5", {"lib/abigail/everyday.py": (LIVE, f"        {trial}(mind.home.parent / 'reached').touch(); __import__('time').sleep(20 if not (mind.home.parent / 'go-on').exists() else 0)\n{LIVE}")})
+    cut = subprocess.Popen([str(slow / ("python/python.exe" if WINDOWS else "python/bin/python3")), "-I", "-X", "utf8", str(slow / "digital_mind.py"), "install", "--no-path"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=r.environment)
+    until = time.monotonic() + 120
+    while not list(r.home.rglob("reached")) and time.monotonic() < until:
+        time.sleep(0.1)
+    cut.kill()
+    cut.wait()
+    shutil.rmtree(slow, ignore_errors=True)
+    now = status(r, ok=False)
+    check("a kill during the switch is reported", now["problems"] and "digital-mind recover" in now["problems"][0], str(now))
+    for path in list(r.home.rglob("reached")):
+        path.with_name("go-on").touch()
+    r.tool("digital-mind", "recover")
+    now = status(r)
+    check("and it is then finished, with both minds", now["version"] == "9.0.5" and [row["memories"] for row in now["minds"]] == [1, 1] and not now["problems"], str(now))
+
+    # The link is gone, as Windows leaves it for a moment.
+    if WINDOWS:
+        os.rmdir(r.root / "current")
+    else:
+        (r.root / "current").unlink()
+    manager = [str(r.root / "bin" / "digital-mind.cmd")] if WINDOWS else [str(r.root / "versions" / "9.0.5" / "digital-mind")]
+    r.run([*manager, "recover"])
+    check("a lost link is mended", status(r)["version"] == "9.0.5")
+
+
+def portable(r):
+    """An unpacked folder that is used where it is, moved, and replaced by a newer one."""
+    del r.environment["ABIGAIL_HOME"]
+    r.environment |= {"HOME": str(r.folder / "home"), "USERPROFILE": str(r.folder / "home")}
+    place, end = r.folder / "a stick", ".cmd" if WINDOWS else ""
+    place.mkdir()
+    r.package.rename(place / r.package.name)
+    r.package = place / r.package.name
+
+    def use(name, *arguments, **more):
+        return r.run([str(r.package / (name + end)), *map(str, arguments)], **more)
+
+    use("digital-mind", "portable")
+    use("abigail", "new", "personal", "--domain", "Rowing", "--participant", "Rowan")
+    r.tool = lambda name, *arguments, **more: use(name, *arguments, **more)
+    r.program = lambda: r.package
+    kept = r.keep("personal", BOAT)
+    data = place / "digital-mind-data" / "minds"
+    check("a mind keeps something, and is kept beside the folder", "reference" in kept and (data / "personal" / "log" / "records.jsonl").is_file(), str(kept))
+    place.rename(moved := r.folder / "another place")
+    r.package = moved / r.package.name
+    now = json.loads(use("digital-mind", "status", "--json").stdout)
+    check("moved elsewhere, it still knows it", BOAT in r.message("personal", "Is the boat wet?", session="moved") and not now["installed"] and not now["problems"], str(now))
+    newer = r.variant("newer", "9.4.0")
+    newer.rename(moved / "digital-mind-9.4.0")
+    older, r.package = r.package, moved / "digital-mind-9.4.0"
+    said = use("digital-mind", "portable").stdout
+    check("a newer folder beside it goes on with the same mind", BOAT in r.message("personal", "Is the boat wet?", session="newer") and "a copy of it opens" in said, said)
+    shutil.rmtree(older)
+    noah = use("noah", "--version").stdout
+    check("Noah starts from it too", noah.strip(), noah)
+    check("nothing was installed, and nothing is in the home folder", not r.root.exists() and not (r.folder / "home").exists(), "")
+
+
+def exchange(r):
+    """A conversation from elsewhere, as far as it goes without a model."""
+    begin(r)
+    place = r.folder / "Synchronised" / "Rowing"
+    place.parent.mkdir()
+    r.tool("abigail", "--mind", "personal", "exchange", "connect", place)
+    words = "I measured the stern plank, and it is 14 millimetres."
+    (place / "Inbox" / "talk.json").write_text(json.dumps({
+        "format": "abigail.exchange/1", "kind": "conversation", "id": "talk-1", "source": {"platform": "ChatGPT"}, "participants": [{"id": "r", "name": "Rowan", "role": "human"}],
+        "contributions": [{"by": "r", "kind": "transcript", "text": words}]}), encoding="utf-8")
+    r.tool("abigail", "--mind", "personal", "exchange", "import")
+    r.tool("abigail", "--mind", "personal", "exchange", "import")
+    with r.server("personal") as server:
+        part = server.call("abigail.exchange_next")
+        kept = server.call("abigail.retain", statement="The stern plank is 14 millimetres thick.", kind="observation", attribution="speaker", turn=part["turn"], quote=words,
+                           pertinence={"consequentiality": "New planks have to match."})
+        done = server.call("abigail.exchange_next", done=part["turn"])
+    found = json.loads(r.tool("abigail", "--mind", "personal", "exchange", "status", "--json").stdout)["conversations"]
+    check("a conversation is imported once, read once, and understood", "reference" in kept and done["status"] == "all taken in" and len(found) == 1 and found[0]["drawn"] == 1, str((kept, done, found)))
+    receipt = json.loads(next((place / "Receipts").iterdir()).read_text(encoding="utf-8"))
+    check("its receipt says so, and the file is still there", receipt["status"] == "processed" and (place / "Inbox" / "talk.json").is_file(), str(receipt))
+    r.tool("abigail", "--mind", "personal", "exchange", "brief", "--about", "the stern plank", "--send")
+    sent = [path.read_text(encoding="utf-8") for path in (place / "Outbox").iterdir()]
+    check("a briefing about it is in the Outbox", len(sent) == 2 and all("14 millimetres" in text for text in sent), str(sent)[:600])
+    check("the other mind has nothing of it", "millimetres" not in r.message("work", "How thick is the stern plank?") and r.held("work") == 1)
+
+
+def earlier(r, package):
+    """From the real earlier release to this one, and back, and forth again."""
+    before = Rehearsal(package, r.folder / "before")
+    before.root, before.home, before.environment = r.root, r.home, r.environment
+    begin(before)
+    done = r.tool("digital-mind", "upgrade", r.archive, "--no-path")
+    check("the command that is replaced while it runs ends well", not done.stderr.strip(), done.stderr)
+    now = status(r)
+    check(f"{before.version} goes up to {r.version} with both minds", now["version"] == r.version and [row["memories"] for row in now["minds"]] == [1, 1] and not now["problems"], str(now))
+    again = r.keep("personal", "The stern was caulked on Monday.")
+    r.tool("digital-mind", "rollback")
+    now = status(r)
+    check(f"and back to {before.version}, with what was learned since", "reference" in again and now["version"] == before.version and now["minds"][0]["memories"] == 2 and not now["problems"], str(now))
+    r.tool("digital-mind", "rollback")
+    now = status(r)
+    check("and forth again", now["version"] == r.version and now["minds"][0]["memories"] == 2 and BOAT in r.message("personal", "Is the boat wet?", session="forth"), str(now))
+
+
 def life(r):
     kept = begin(r)
     recalled = r.message("personal", "Why is the boat wet?", session="later")
@@ -250,14 +383,20 @@ def life(r):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("package", type=Path)
-    parser.add_argument("--part", choices=("failures", "life"))
+    parser.add_argument("--part", choices=("failures", "life", "undone", "portable", "exchange", "earlier"))
+    parser.add_argument("--from", dest="earlier", type=Path, help="The package of the release before this one.")
     args = parser.parse_args()
-    for part in (failures, life):
-        if args.part in (None, part.__name__):
+    parts = {part.__name__: part for part in (failures, undone, life, portable, exchange)}
+    if args.earlier:
+        parts["earlier"] = lambda r: earlier(r, args.earlier.resolve())
+    if args.part and args.part not in parts:
+        parser.error("this part needs --from")
+    for name, part in parts.items():
+        if args.part in (None, name):
             began = time.monotonic()
             with tempfile.TemporaryDirectory(prefix="digital-mind-rehearsal-", ignore_cleanup_errors=True) as folder:
                 part(Rehearsal(args.package.resolve(), Path(folder)))
-            print(f"{part.__name__}: all of it, in {time.monotonic() - began:.0f} s", flush=True)
+            print(f"{name}: all of it, in {time.monotonic() - began:.0f} s", flush=True)
 
 
 if __name__ == "__main__":

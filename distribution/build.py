@@ -41,14 +41,21 @@ UNUSED = ("include/", "share/", "lib/pkgconfig/", "lib/tcl", "lib/tk", "lib/itcl
           "lib/python3.13/lib2to3/", "lib/python3.13/config-")
 ENTRY = '''"""Starts {what} from this folder, whichever folder that is."""
 
+import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+HERE = Path(__file__).resolve().parent
+if not os.environ.get("ABIGAIL_HOME") and (HERE.parent / "digital-mind-data").is_dir():
+    os.environ["ABIGAIL_HOME"] = str(HERE.parent / "digital-mind-data")  # used where it was unpacked, with its minds beside it
+sys.path.insert(0, str(HERE / "lib"))
 from {module} import main  # noqa: E402
 
 main()
 '''
+# What a person starts in an unpacked folder. The installed commands are others, and follow the version in use.
+START = '#!/bin/sh\nhere=$(dirname -- "$(readlink -f -- "$0")")\nexec "$here/python/bin/python3" -I -X utf8 "$here/{script}" "$@"\n'
+START_WINDOWS = '@"%~dp0python\\python.exe" -I -X utf8 "%~dp0{script}" %*\r\n'
 
 
 def sha256(data: bytes) -> str:
@@ -152,6 +159,11 @@ def lay_out(place: Path, lock: dict, sources: dict[str, dict[str, bytes]], platf
     write("noah.py", ENTRY.format(what="Noah", module="noah.cli").encode())
     write("digital_mind.py", (HERE / "package" / "digital_mind.py").read_bytes())
     write("GETTING-STARTED.md", (HERE / "package" / "GETTING-STARTED.md").read_bytes())
+    for name, script in (("abigail", "abigail.py"), ("noah", "noah.py"), ("digital-mind", "digital_mind.py")):
+        if platform.startswith("windows"):
+            write(f"{name}.cmd", START_WINDOWS.format(script=script).encode())
+        else:
+            write(name, START.format(script=script).encode(), True)
     if platform.startswith("windows"):
         write("install.cmd", (HERE / "package" / "install.cmd").read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
     else:

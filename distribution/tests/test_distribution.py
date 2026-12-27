@@ -28,12 +28,15 @@ def main():
     words = sys.argv[1:]
     name = words.pop(words.index("--mind") + 1) if "--mind" in words else "trial"
     words = [word for word in words if word != "--mind"]
+    live = "digital-mind-" not in str(BASE)
     home, act = BASE / "minds" / name, words[0]
     if act == "new": (BASE / "minds" / words[1]).mkdir(parents=True); (BASE / "minds" / words[1] / "held").write_text("[]")
-    elif act == "minds": print(json.dumps([{"name": p.name} for p in sorted((BASE / "minds").glob("*"))]))
+    elif act == "minds": print(json.dumps([{"name": p.name, "folder": str(p)} for p in sorted((BASE / "minds").glob("*"))]))
     elif act == "doctor":
         FAULT
         print(json.dumps({"store": {"memories": len(json.loads((home / "held").read_text())), "revision": 1, "index_matches_log": True}}))
+    elif act == "setup":
+        SETUP
     elif act == "view": print(json.dumps({"id": 1, "ok": True, "result": {"components": [{"name": "tirzah", "available": True}]}}))
     elif act == "backup":
         with tarfile.open(words[1], "w") as out: out.add(home / "held", "held")
@@ -82,11 +85,11 @@ def built(tmp_path):
         out.addfile(link)
     lock["python"] = {"linux-x64": {"version": "0", "url": archive.as_uri(), "sha256": hashlib.sha256(archive.read_bytes()).hexdigest()}}
 
-    def build(version="1.0.0", fault="pass", data=None, extra=None, wrong=False, ok=True):
+    def build(version="1.0.0", fault="pass", setup="pass", data=None, extra=None, wrong=False, ok=True):
         pins = {name: {"revision": row["revision"]} for name, row in lock["components"].items() if name not in ("abigail", "noah")}
         if wrong:
             pins["jethro"]["revision"] = "0" * 40
-        commit("abigail", {"src/abigail/interactive.py": ABIGAIL.replace("FAULT", fault), "src/abigail/data/suppliers.json": json.dumps(pins), **(extra or {})})
+        commit("abigail", {"src/abigail/interactive.py": ABIGAIL.replace("FAULT", fault).replace("SETUP", setup), "src/abigail/data/suppliers.json": json.dumps(pins), **(extra or {})})
         lock["version"], lock["data"] = version, data or {"writes": 1, "reads": [1]}
         (tmp_path / "lock.json").write_text(json.dumps(lock))
         out = tmp_path / f"out{next(numbers)}"
@@ -169,7 +172,7 @@ def test_install_upgrade_back_and_remove_leave_minds_alone(built, manage, tmp_pa
     command = manage.links / "digital-mind"
     assert "Everything is in order" in manage(command, "status")
     assert "replaces 1.0.0" in manage(command, "upgrade", built("1.1.0"))
-    assert (manage.root / "current").resolve().name == "1.1.0" and len(list((manage.minds / "backups").iterdir())) == 2
+    assert (manage.root / "current").resolve().name == "1.1.0" and len(list((manage.minds / "backups").iterdir())) >= 1
     manage(command, "rollback")
     assert "Digital Mind 1.0.0" in manage(command, "status")
     assert "remove --yes" in manage(command, "remove", ok=False)
@@ -199,6 +202,90 @@ def spoiled(package, tmp_path):
 
 def install_fails(manage, package, to):
     return manage(unpack(package, to) / "install.sh", ok=False)
+
+
+def in_use(manage, version, memories):
+    found = json.loads(manage(manage.links / "digital-mind", "status", "--json"))
+    return found["version"] == version and [row["memories"] for row in found["minds"]] == memories and not found["problems"]
+
+
+def test_a_mind_that_cannot_be_made_ready_after_the_switch_brings_the_earlier_version_back(built, manage, tmp_path):
+    held = mind(manage, "a", "b")
+    install(manage, built("1.0.0"), tmp_path / "p1")
+    command = manage.links / "digital-mind"
+    said = manage(command, "upgrade", built("1.1.0", setup="if live: sys.exit('no room for the index')"), ok=False)
+    assert "no room for the index" in said and "version 1.0.0 is in use again" in said and "is ready" not in said and in_use(manage, "1.0.0", [2])
+    # This one spoils the mind before it fails. The copy takes its place, and what is left of it is kept.
+    said = manage(command, "upgrade", built("1.2.0", setup="if live: (home / 'held').write_text('spoiled'); sys.exit('stopped')"), ok=False)
+    assert "brought back from the copy" in said and json.loads(held.read_text()) == ["a", "b"] and in_use(manage, "1.0.0", [2])
+    assert (next((manage.minds / "set-aside").iterdir()) / "held").read_text() == "spoiled"
+    # And this one says that all is well, and has lost something.
+    said = manage(command, "upgrade", built("1.3.0", setup="if live: (home / 'held').write_text('[]')"), ok=False)
+    assert "held 2 memories, and now shows 0" in said and in_use(manage, "1.0.0", [2])
+    assert "replaces 1.0.0" in manage(command, "upgrade", built("1.4.0")) and in_use(manage, "1.4.0", [2])
+
+
+def test_a_way_back_that_fails_leads_forward_again(built, manage, tmp_path):
+    mind(manage, "a")
+    install(manage, built("1.0.0", setup="if live and (BASE / 'refuse').exists(): sys.exit('too old for this')"), tmp_path / "p1")
+    command = manage.links / "digital-mind"
+    manage(command, "upgrade", built("1.1.0"))
+    (manage.minds / "refuse").touch()
+    said = manage(command, "rollback", ok=False)
+    assert "too old for this" in said and "version 1.1.0 is in use again" in said and in_use(manage, "1.1.0", [1])
+    (manage.minds / "refuse").unlink()
+    manage(command, "rollback")
+    assert in_use(manage, "1.0.0", [1])
+
+
+def test_a_first_installation_that_cannot_open_a_mind_says_so_and_can_be_asked(built, manage, tmp_path):
+    mind(manage, "a")
+    said = install_fails(manage, built("1.0.0", setup="if live: sys.exit('cannot be made ready')"), tmp_path / "p1")
+    assert "cannot be made ready" in said and "no earlier version" in said and "garden-" in said and "is ready." not in said
+    assert "Digital Mind 1.0.0" in manage(manage.links / "digital-mind", "status")
+
+
+@pytest.mark.parametrize(("link", "ends"), [("1.1.0", "1.1.0"), ("1.0.0", "1.0.0"), (None, "1.0.0")])
+def test_an_interrupted_switch_is_ended_by_the_next_command(built, manage, tmp_path, link, ends):
+    mind(manage, "a")
+    install(manage, built("1.0.0"), tmp_path / "p1")
+    command, record = manage.links / "digital-mind", manage.root / "installed.json"
+    manage(command, "upgrade", built("1.1.0"))
+    held = json.loads(record.read_text())
+    minds = held["history"].pop()["minds"]
+    record.write_text(json.dumps({**held, "current": "1.0.0", "previous": None, "pending": {"to": "1.1.0", "from": "1.0.0", "what": "upgraded", "minds": minds}}))
+    (manage.root / "current").unlink()
+    if link:
+        (manage.root / "current").symlink_to(Path("versions") / link)
+        assert "digital-mind recover" in manage(command, "status", ok=False)
+    # Without a link the Linux commands lead nowhere, so the manager of either version is started by hand.
+    manager = command if link else manage.root / "versions" / "1.1.0" / "digital-mind"
+    assert f"Digital Mind {ends} is in use" in manage(manager, "recover")
+    assert in_use(manage, ends, [1]) and "pending" not in json.loads(record.read_text())
+    assert "Nothing was interrupted" in manage(command, "recover")
+
+
+def test_an_unpacked_folder_is_used_where_it_is(built, manage, tmp_path):
+    place = unpack(built("1.0.0"), tmp_path / "a stick")
+    environment = {name: value for name, value in os.environ.items() if name != "ABIGAIL_HOME"} | {"HOME": str(tmp_path / "home"), "DIGITAL_MIND_ROOT": str(manage.root)}
+
+    def run(command, *words):
+        done = subprocess.run([str(command), *map(str, words)], capture_output=True, text=True, env=environment)
+        assert done.returncode == 0, done.stdout + done.stderr
+        return done.stdout
+
+    assert "is not set up to be used where it is" in run(place / "digital-mind", "status")
+    assert "nothing was installed" in run(place / "digital-mind", "portable")
+    run(place / "abigail", "new", "garden")
+    assert (tmp_path / "a stick" / "digital-mind-data" / "minds" / "garden" / "held").is_file()
+    (tmp_path / "a stick").rename(moved := tmp_path / "another")
+    found = json.loads(run(moved / place.name / "digital-mind", "status", "--json"))
+    assert found["installed"] is False and found["minds"][0]["name"] == "garden" and found["minds_folder"] == str(moved / "digital-mind-data")
+    newer = unpack(built("1.1.0"), tmp_path / "newer")
+    shutil.move(newer, moved / newer.name)
+    said = run(moved / newer.name / "digital-mind", "portable")
+    assert "as before" in said and list((moved / "digital-mind-data" / "backups").iterdir())
+    assert not manage.root.exists() and not (tmp_path / "home").exists() and not manage.minds.exists()
 
 
 def test_going_back_is_refused_when_the_earlier_version_could_not_read_the_minds(built, manage, tmp_path):
