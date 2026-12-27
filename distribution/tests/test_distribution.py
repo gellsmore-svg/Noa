@@ -1,6 +1,6 @@
 """The builder and the manager, with small stand-ins for the components.
 
-The real components are partly private, so what they do together is rehearsed with ``rehearse.py`` on a built package.
+What the real components do together is rehearsed with ``rehearse.py`` on a built package.
 """
 
 import hashlib
