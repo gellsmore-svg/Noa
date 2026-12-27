@@ -7,8 +7,11 @@
   with every revision and file hash, and a manager that installs, checks, upgrades, goes back and removes without touching a mind.
 - `distribution/`: a package can be used from the unpacked folder, with its minds beside it (`digital-mind portable`).
 - `distribution/`: an upgrade that fails after the switch goes back by itself, with the minds, and an interrupted one is ended by `digital-mind recover`.
+- `distribution/`: a mind that takes conversations in by itself rests while the software is upgraded, taken back or removed, and goes on afterwards.
+- `distribution/update.ps1`: one PowerShell command that upgrades an installed Digital Mind on Windows and has its exchange go by itself.
 
 ### Fixed
+- The public install test ran a Python that newer versions of pipx refuse, and the installer hid why. It uses the system's Python, and the reason is shown.
 - MongoDB is published on 127.0.0.1.
 
 ### Changed

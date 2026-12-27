@@ -10,11 +10,11 @@ You need one AI host: Claude Code, Codex or Kiro. You do not need Python, Git or
 **Linux, or Windows inside WSL**
 
 ```bash
-tar xzf digital-mind-0.5.0-linux-x64.tar.gz
-./digital-mind-0.5.0/install.sh
+tar xzf digital-mind-0.6.1-linux-x64.tar.gz
+./digital-mind-0.6.1/install.sh
 ```
 
-**Windows**: unpack `digital-mind-0.5.0-windows-x64.zip` with Explorer, and run `install.cmd` in the folder.
+**Windows**: unpack `digital-mind-0.6.1-windows-x64.zip` with Explorer, and run `install.cmd` in the folder.
 
 **Without installing**, on either: unpack it into a folder of its own, and run `digital-mind portable` in the unpacked folder (`./digital-mind portable` on Linux). The minds are then kept
 beside it in `digital-mind-data`, and you use the commands in that folder. Everything moves when you move the folder that holds both.
@@ -97,13 +97,29 @@ or OneDrive keeps in step.
 abigail --mind personal exchange connect "FOLDER"
 ```
 
-This puts `START-HERE.md` in the folder. Show it to the other assistant, and ask it to send a conversation as that file says. Then:
+This puts `START-HERE.md` in the folder. Show it to the other assistant, and ask it to send a conversation as that file says. Then turn on what goes by itself, once:
 
 ```bash
-abigail --mind personal exchange inbox                                  # what arrived
-abigail --mind personal exchange process                                # have Abigail take it in
-abigail --mind personal exchange brief --about "A FEW TELLING WORDS"    # what a briefing would say. --send puts it in Outbox
+abigail --mind personal exchange automatic on --host claude --fallback codex   # leave --fallback out to use one host only
+abigail --mind personal exchange start
+abigail --mind personal exchange at-login on                                   # so that it is there after a restart
 ```
+
+`abigail --mind personal exchange check` says whether everything is in place. **On Windows, one command does all of this**, and brings the software up to date too. It keeps your minds, folders and settings, and can be run again:
+
+```powershell
+irm https://github.com/gellsmore-svg/Noah/releases/latest/download/update.ps1 | iex
+```
+
+From then on there is nothing to do on this computer. A conversation that arrives in `Inbox` is taken in by your AI host, with your own sign-in, and an answer goes to `Outbox`:
+what Abigail understood, what does not fit, what is open, what she asks you, and which tasks she took on or suggests. Go on where you were, and say *"Read the newest answer in Outbox."*
+
+While it waits, no AI is used. It takes 20 sessions a day at most, unless you set `--sessions-a-day`. `abigail exchange status` says how it stands and what needs you, and `pause`, `resume`, `stop` and `retry` do what they say.
+**Exchange** in Noah has the same. The host has to be signed in: open it once by itself first, and send it a message.
+
+An answer holds what was exchanged through that folder. `--returns related` adds what is directly tied to it. A conversation that says it may not leave is taken in, and what rests on it is left out of every answer.
+
+Without this, `abigail --mind personal exchange process` takes in what has arrived when you say so, and `exchange brief --about "A FEW TELLING WORDS" --send` sends a briefing.
 
 Whoever can read that folder can read what is in it, the company that keeps it in step included.
 
@@ -128,6 +144,7 @@ and for tasks. In Kiro CLI, `abigail kiro --ask-afterwards` also has it asked af
 | Go back a version | `digital-mind rollback` |
 | After an interruption | `digital-mind recover` |
 | Check everything | `digital-mind status` |
+| Stop or go on with what goes by itself | `abigail exchange stop`, `abigail exchange start` |
 | Remove the software | `digital-mind remove`. Your minds stay |
 
 An upgrade saves every mind in `~/.abigail/backups` first, and tries the new version on copies. If anything fails, even after the switch, the version you had is in use again, with your minds.

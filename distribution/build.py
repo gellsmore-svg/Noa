@@ -231,6 +231,7 @@ def main() -> None:
 
         with ThreadPoolExecutor() as pool:
             sums = list(pool.map(build, args.platform or lock["python"]))
+        shutil.copyfile(Path(__file__).with_name("update.ps1"), args.out / "update.ps1")  # it reads SHA256SUMS of the release it is published with
         (args.out / "SHA256SUMS").write_text("\n".join(sums) + "\n", newline="\n")
 
 

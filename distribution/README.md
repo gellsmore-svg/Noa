@@ -9,6 +9,7 @@ The rest of Noa sets up services such as MongoDB and a job queue. A Digital Mind
 |---|---|
 | [`components.json`](components.json) | The lock: a revision for each component, the Python for each platform with its SHA-256, and which data formats this version writes and reads |
 | [`build.py`](build.py) | Builds the packages. It fetches every component at its locked revision |
+| [`update.ps1`](update.ps1) | What a person on Windows runs to upgrade and start. It is published beside the packages, and finds the latest release |
 | [`package/`](package) | What goes into each package: the installer, the manager `digital-mind`, and the guide |
 | [`rehearse.py`](rehearse.py) | Drives a built package through its whole life, on the machine it runs on |
 | [`tests/`](tests) | The builder and manager with small stand-ins, which need no component at all |
@@ -52,6 +53,8 @@ is not set, every command of every version beside it keeps its minds there. The 
 A failure or an interruption before step 4 leaves the version in use as it was. If step 5 fails, the link goes back and the earlier version is made ready again. A mind that it can no longer read is brought
 back from its copy, and what stood in its place is kept in `~/.abigail/set-aside`. The command then ends with an error, and says all this. After an interruption in step 4 or 5, `digital-mind recover`, or the
 next upgrade, finishes the switch or undoes it. A first installation has nothing to go back to: it stays, says which mind is not ready, and names the copy.
+
+A mind that takes conversations in by itself is stopped before all this and started again after it, whichever version is then in use. `remove` stops it, and takes away what starts it at sign-in.
 
 `rollback` does steps 3 to 5 with the earlier version, and comes back if that fails. It refuses if the earlier version could not read what the
 present one has written, and names the copies to restore. When a release changes how minds are stored, raise `data.writes`, and list in `data.reads` what it can still open.

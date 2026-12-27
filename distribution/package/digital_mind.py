@@ -231,6 +231,36 @@ def carry(new: Path, old: Path | None, to: str) -> list[dict]:
     return done
 
 
+# --- what goes by itself ----------------------------------------------------------------------
+
+def by_itself(version: Path, name: str) -> dict:
+    """Whether a mind takes conversations in by itself, and whether that starts at sign-in. Versions before 0.6.0 do not."""
+    with contextlib.suppress(Stop, ValueError, KeyError, subprocess.TimeoutExpired):
+        return json.loads(run(version, "abigail.py", "--mind", name, "exchange", "status", "--json"))["automatic"]
+    return {"running": False, "at_login": False}
+
+
+@contextlib.contextmanager
+def at_rest(place: Path):
+    """Nothing takes conversations in while the software changes. What ran before runs again afterwards, whichever version is then in use."""
+    version = place / "versions" / was if (was := current(place)) else None
+    ran = []
+    with contextlib.suppress(Stop, subprocess.TimeoutExpired):
+        ran = [name for name in (names(version) if version else []) if by_itself(version, name)["running"]]
+    try:
+        for name in ran:
+            say(f"  '{name}' stops taking conversations in for the moment.")
+            run(version, "abigail.py", "--mind", name, "exchange", "stop")
+        yield
+    finally:
+        for name in ran:
+            try:
+                run(place / "versions" / current(place), "abigail.py", "--mind", name, "exchange", "start")
+                say(f"  '{name}' takes conversations in by itself again.")
+            except (Stop, TypeError, subprocess.TimeoutExpired) as error:
+                say(f"  '{name}' does not take conversations in by itself at present: {error}")
+
+
 # --- what a person asks for -------------------------------------------------------------
 
 def unpack(source: Path, place: Path) -> Path:
@@ -280,33 +310,34 @@ def install(args) -> None:
             raise Stop(f"There is {free // 10**6} MB free where {place} is, and this needs {needed // 10**6} MB. Nothing was changed.")
         incoming, target = Path(tempfile.mkdtemp(prefix=".incoming-", dir=place)), place / "versions" / version
         aside = None
-        try:
-            new = incoming / version
-            shutil.copytree(HERE, new, ignore=shutil.ignore_patterns("__pycache__"))
-            verify(new)
-            say("Trying it on a mind made for this.")
-            tried(new)
-            say("Trying it on copies of the minds that are here." if names(new) else "There are no minds here yet.")
-            carried = carry(new, old, version)
-            target.parent.mkdir(exist_ok=True)
-            if target.exists():  # the same version again, to repair it
-                aside = place / f".replaced-{int(time.time())}"
-                os.replace(target, aside)
-            patiently(lambda: os.replace(new, target))
-        except BaseException:
-            if aside and aside.exists() and not target.exists():
-                os.replace(aside, target)
-            raise
-        finally:
-            for path in (incoming, aside):
-                if path:
-                    shutil.rmtree(path, ignore_errors=True)
-        try:
-            go(place, version, was, "repaired" if was == version else "upgraded" if was else "installed", carried)
-        except Stop:
-            if current(place) == version:  # with nothing to go back to, it stays, and has to be reachable
-                launchers(place, state(place), args.no_path)
-            raise
+        with at_rest(place):
+            try:
+                new = incoming / version
+                shutil.copytree(HERE, new, ignore=shutil.ignore_patterns("__pycache__"))
+                verify(new)
+                say("Trying it on a mind made for this.")
+                tried(new)
+                say("Trying it on copies of the minds that are here." if names(new) else "There are no minds here yet.")
+                carried = carry(new, old, version)
+                target.parent.mkdir(exist_ok=True)
+                if target.exists():  # the same version again, to repair it
+                    aside = place / f".replaced-{int(time.time())}"
+                    os.replace(target, aside)
+                patiently(lambda: os.replace(new, target))
+            except BaseException:
+                if aside and aside.exists() and not target.exists():
+                    os.replace(aside, target)
+                raise
+            finally:
+                for path in (incoming, aside):
+                    if path:
+                        shutil.rmtree(path, ignore_errors=True)
+            try:
+                go(place, version, was, "repaired" if was == version else "upgraded" if was else "installed", carried)
+            except Stop:
+                if current(place) == version:  # with nothing to go back to, it stays, and has to be reachable
+                    launchers(place, state(place), args.no_path)
+                raise
         told = launchers(place, state(place), args.no_path)
     say(f"\nDigital Mind {version} is ready." + (f" It replaces {was}, which 'digital-mind rollback' brings back." if was and was != version else ""))
     say(told)
@@ -596,7 +627,8 @@ def rollback(_args) -> None:
         if was and manifest(place / "versions" / was)["data"]["writes"] not in manifest(old)["data"]["reads"]:
             saved = [row["saved"] for row in next((row for row in reversed(record["history"]) if row["version"] == was and row["what"] != "undone"), {}).get("minds", [])]
             raise Stop(f"Version {before} cannot read what {was} has written, so nothing was changed. These copies are from before: {', '.join(saved) or 'none'}.")
-        go(place, before, was, "went back", carry(old, place / "versions" / was if was else None, before))
+        with at_rest(place):
+            go(place, before, was, "went back", carry(old, place / "versions" / was if was else None, before))
     say(f"Digital Mind {before} is in use again. The minds are as they were, with everything they learned since.")
 
 
@@ -656,6 +688,13 @@ def remove(args) -> None:
     if not args.yes:
         raise Stop(f"This removes {place} and the three commands. The minds in {minds()} stay. To do it: digital-mind remove --yes")
     with alone(place):
+        if version := current(place):  # nothing may go on using what is taken away, or start it at the next sign-in
+            with contextlib.suppress(Stop, subprocess.TimeoutExpired):
+                for name in names(place / "versions" / version):
+                    now = by_itself(place / "versions" / version, name)
+                    for wanted, words in ((now["running"], ("stop",)), (now["at_login"], ("at-login", "off"))):
+                        if wanted:
+                            run(place / "versions" / version, "abigail.py", "--mind", name, "exchange", *words)
         if WINDOWS:
             user_path(place / "bin", add=False)
         else:
