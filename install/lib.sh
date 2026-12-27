@@ -175,7 +175,8 @@ install_pinned_tools() {
     info "$tool $version  <-  $src"
     pipx install --force "${pip_args[@]}" "$spec" >/dev/null \
       || die "pipx install $tool failed."
-    installed="$(pipx runpip "$tool" show "$tool" 2>/dev/null | awk -F ": " '$1 == "Version" && !seen { print $2; seen=1 }')"
+    installed="$(pipx runpip "$tool" show "$tool" | awk -F ": " '$1 == "Version" && !seen { print $2; seen=1 }')" \
+      || die "$tool was installed, and pipx cannot say which version."
     [ "$installed" = "$version" ] \
       || die "$tool version mismatch: lock requires $version, installed ${installed:-unknown}."
   done < <(grep -vE '^\s*#|^\s*$' "$lock")
