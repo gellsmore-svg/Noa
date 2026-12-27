@@ -53,5 +53,7 @@ A failure or an interruption before step 4 leaves the version in use as it was. 
 back from its copy, and what stood in its place is kept in `~/.abigail/set-aside`. The command then ends with an error, and says all this. After an interruption in step 4 or 5, `digital-mind recover`, or the
 next upgrade, finishes the switch or undoes it. A first installation has nothing to go back to: it stays, says which mind is not ready, and names the copy.
 
+A mind that takes conversations in by itself is stopped before all this and started again after it, whichever version is then in use. `remove` stops it, and takes away what starts it at sign-in.
+
 `rollback` does steps 3 to 5 with the earlier version, and comes back if that fails. It refuses if the earlier version could not read what the
 present one has written, and names the copies to restore. When a release changes how minds are stored, raise `data.writes`, and list in `data.reads` what it can still open.

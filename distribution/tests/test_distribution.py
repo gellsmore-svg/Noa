@@ -40,6 +40,15 @@ def main():
     elif act == "view": print(json.dumps({"id": 1, "ok": True, "result": {"components": [{"name": "tirzah", "available": True}]}}))
     elif act == "backup":
         with tarfile.open(words[1], "w") as out: out.add(home / "held", "held")
+    elif act == "exchange":
+        runs, line = home / "runs", BASE / "worked.txt"
+        if words[1] == "status": print(json.dumps({"automatic": {"running": runs.exists(), "at_login": (home / "at-login").exists()}} if WORKS else {}))
+        elif not WORKS: sys.exit("no such command")
+        else:
+            with open(line, "a") as out: out.write(" ".join(words[1:]) + "\\n")
+            if words[1] == "start": runs.touch()
+            if words[1] == "stop": runs.unlink()
+            if words[1] == "at-login": (home / "at-login").unlink()
     elif act == "restore":
         place = BASE / "minds" / words[words.index("--as") + 1]; place.mkdir(parents=True)
         with tarfile.open(words[1]) as archive: archive.extractall(place, filter="data")
@@ -85,11 +94,11 @@ def built(tmp_path):
         out.addfile(link)
     lock["python"] = {"linux-x64": {"version": "0", "url": archive.as_uri(), "sha256": hashlib.sha256(archive.read_bytes()).hexdigest()}}
 
-    def build(version="1.0.0", fault="pass", setup="pass", data=None, extra=None, wrong=False, ok=True):
+    def build(version="1.0.0", fault="pass", setup="pass", data=None, extra=None, wrong=False, ok=True, works=True):
         pins = {name: {"revision": row["revision"]} for name, row in lock["components"].items() if name not in ("abigail", "noah")}
         if wrong:
             pins["jethro"]["revision"] = "0" * 40
-        commit("abigail", {"src/abigail/interactive.py": ABIGAIL.replace("FAULT", fault).replace("SETUP", setup), "src/abigail/data/suppliers.json": json.dumps(pins), **(extra or {})})
+        commit("abigail", {"src/abigail/interactive.py": ABIGAIL.replace("FAULT", fault).replace("SETUP", setup).replace("WORKS", str(works)), "src/abigail/data/suppliers.json": json.dumps(pins), **(extra or {})})
         lock["version"], lock["data"] = version, data or {"writes": 1, "reads": [1]}
         (tmp_path / "lock.json").write_text(json.dumps(lock))
         out = tmp_path / f"out{next(numbers)}"
@@ -223,6 +232,31 @@ def test_a_mind_that_cannot_be_made_ready_after_the_switch_brings_the_earlier_ve
     said = manage(command, "upgrade", built("1.3.0", setup="if live: (home / 'held').write_text('[]')"), ok=False)
     assert "held 2 memories, and now shows 0" in said and in_use(manage, "1.0.0", [2])
     assert "replaces 1.0.0" in manage(command, "upgrade", built("1.4.0")) and in_use(manage, "1.4.0", [2])
+
+
+def test_what_goes_by_itself_rests_while_the_software_changes(built, manage, tmp_path):
+    home = mind(manage, "a").parent
+    install(manage, built("1.0.0", works=False), tmp_path / "p1")
+    command, worked = manage.links / "digital-mind", manage.minds / "worked.txt"
+    manage(command, "upgrade", built("1.1.0"))
+    assert not worked.exists()  # what did not run is not started
+    (home / "runs").touch()
+    assert "by itself again" in manage(command, "upgrade", built("1.2.0"))
+    assert worked.read_text().split("\n")[:-1] == ["stop", "start"] and (home / "runs").exists()
+    assert "1.2.0 is in use again" in manage(command, "upgrade", built("1.3.0", setup="if live: sys.exit('no room')"), ok=False)
+    assert worked.read_text().split("\n")[2:-1] == ["stop", "start"] and in_use(manage, "1.2.0", [1])
+    (home / "at-login").touch()
+    manage(command, "remove", "--yes")
+    assert worked.read_text().split("\n")[4:-1] == ["stop", "at-login off"] and not (home / "runs").exists() and not (home / "at-login").exists()
+
+
+def test_going_back_to_a_version_that_cannot_go_by_itself_says_so(built, manage, tmp_path):
+    home = mind(manage, "a").parent
+    install(manage, built("1.0.0", works=False), tmp_path / "p1")
+    command = manage.links / "digital-mind"
+    manage(command, "upgrade", built("1.1.0"))
+    (home / "runs").touch()
+    assert "does not take conversations in by itself at present" in manage(command, "rollback") and in_use(manage, "1.0.0", [1])
 
 
 def test_a_way_back_that_fails_leads_forward_again(built, manage, tmp_path):

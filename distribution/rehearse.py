@@ -1,6 +1,6 @@
 """Drive a built package through its whole life, on the machine this runs on, in a folder of its own.
 
-    PYTHON rehearse.py PACKAGE [--part failures|undone|life|portable|exchange|earlier] [--from EARLIER-PACKAGE]
+    PYTHON rehearse.py PACKAGE [--part failures|undone|life|portable|exchange|alone|earlier] [--from EARLIER-PACKAGE]
 
 It uses the real package and no stand-in. A later version, and packages with faults, are made from it by changing single
 files. No AI host and no model takes part: what is said and kept goes through the hook and the tool server that a host uses.
@@ -298,6 +298,68 @@ def exchange(r):
     check("the other mind has nothing of it", "millimetres" not in r.message("work", "How thick is the stern plank?") and r.held("work") == 1)
 
 
+def alone(r):
+    """What goes by itself: it answers, survives a kill and an upgrade, and ends with the software. The reading is done here, so no host is started."""
+    begin(r)
+    place = r.folder / "Synchronised" / "Rowing"
+    place.parent.mkdir()
+
+    def said(*words):
+        return r.tool("abigail", "--mind", "personal", "exchange", *words).stdout
+
+    def now():
+        return json.loads(said("status", "--json"))["automatic"]
+
+    def until(true, seconds=60):
+        end = time.monotonic() + seconds
+        while not (found := true()) and time.monotonic() < end:
+            time.sleep(0.5)
+        return found
+
+    def answers():
+        return [path for path in (place / "Outbox").iterdir() if path.suffix == ".md"]
+
+    said("connect", place)
+    said("automatic", "on", "--host", "claude", "--sessions-a-day", "1")
+    said("pause")
+    words = "I measured the stern plank, and it is 14 millimetres."
+    (place / "Inbox" / "talk.json").write_text(json.dumps({
+        "format": "abigail.exchange/1", "kind": "conversation", "id": "talk-1", "source": {"platform": "ChatGPT"}, "participants": [{"id": "r", "name": "Rowan", "role": "human"}],
+        "contributions": [{"by": "r", "kind": "transcript", "text": words}]}), encoding="utf-8")
+    said("start")
+    time.sleep(8)
+    check("while it is paused it leaves everything where it is", now()["running"] and not list((place / "Receipts").iterdir()) and not now()["sessions"], str(now()))
+    said("import")
+    with r.server("personal") as server:
+        part = server.call("abigail.exchange_next")
+        server.call("abigail.retain", statement="The stern plank is 14 millimetres thick.", kind="observation", attribution="speaker", turn=part["turn"], quote=words,
+                    pertinence={"consequentiality": "New planks have to match."})
+        server.call("abigail.exchange_next", done=part["turn"])
+    said("resume")
+    check("what was taken in is answered without anybody asking, and without a host", until(answers) and "14 millimetres" in answers()[0].read_text(encoding="utf-8") and not now()["sessions"], said("status"))
+
+    process = now()["process"]
+    subprocess.run(["taskkill", "/F", "/PID", str(process)] if WINDOWS else ["kill", "-9", str(process)], capture_output=True, check=True)
+    check("a kill is seen", until(lambda: not now()["running"], 15) and "does not run" in str(now()["attention"]), str(now()))
+    said("start")
+    time.sleep(8)
+    check("started again, it does not answer twice", now()["running"] and len(answers()) == 1, said("status"))
+
+    said("pause")
+    new = r.variant("new", "9.1.0")
+    before = now()["process"]
+    told = r.install(new).stdout
+    shutil.rmtree(new)
+    check("an upgrade stops it for the moment, and has it go on", "9.1.0 is ready" in told and until(lambda: now()["running"], 20) and now()["process"] != before and now()["settings"]["paused"], told + str(now()))
+    r.tool("digital-mind", "rollback")
+    check("so does going back", now()["running"], str(now()))
+    process = now()["process"]
+    r.tool("digital-mind", "remove", "--yes")
+    gone = until(lambda: not r.root.exists(), 30)
+    listed = subprocess.run(["tasklist", "/FI", f"PID eq {process}", "/NH"] if WINDOWS else ["ps", "-p", str(process)] if shutil.which("ps") else ["ls", f"/proc/{process}"], capture_output=True, text=True, check=False).stdout
+    check("and it ends when the software is removed", gone and "python" not in listed and str(process) not in listed, listed)
+
+
 def earlier(r, package):
     """From the real earlier release to this one, and back, and forth again."""
     before = Rehearsal(package, r.folder / "before")
@@ -308,11 +370,17 @@ def earlier(r, package):
     now = status(r)
     check(f"{before.version} goes up to {r.version} with both minds", now["version"] == r.version and [row["memories"] for row in now["minds"]] == [1, 1] and not now["problems"], str(now))
     again = r.keep("personal", "The stern was caulked on Monday.")
-    r.tool("digital-mind", "rollback")
+    r.tool("abigail", "--mind", "personal", "exchange", "connect", r.folder / "Synchronised")
+    r.tool("abigail", "--mind", "personal", "exchange", "automatic", "on", "--host", "claude")
+    r.tool("abigail", "--mind", "personal", "exchange", "pause")
+    r.tool("abigail", "--mind", "personal", "exchange", "start")
+    back = r.tool("digital-mind", "rollback").stdout
     now = status(r)
     check(f"and back to {before.version}, with what was learned since", "reference" in again and now["version"] == before.version and now["minds"][0]["memories"] == 2 and not now["problems"], str(now))
     r.tool("digital-mind", "rollback")
     now = status(r)
+    held = json.loads(r.tool("abigail", "--mind", "personal", "exchange", "status", "--json").stdout)["automatic"]
+    check("what goes by itself stayed as it was set, and was not left running under the version that lacks it", held["settings"]["on"] and held["settings"]["paused"] and not held["running"], back + str(held))
     check("and forth again", now["version"] == r.version and now["minds"][0]["memories"] == 2 and BOAT in r.message("personal", "Is the boat wet?", session="forth"), str(now))
 
 
@@ -383,10 +451,10 @@ def life(r):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("package", type=Path)
-    parser.add_argument("--part", choices=("failures", "life", "undone", "portable", "exchange", "earlier"))
+    parser.add_argument("--part", choices=("failures", "life", "undone", "portable", "exchange", "alone", "earlier"))
     parser.add_argument("--from", dest="earlier", type=Path, help="The package of the release before this one.")
     args = parser.parse_args()
-    parts = {part.__name__: part for part in (failures, undone, life, portable, exchange)}
+    parts = {part.__name__: part for part in (failures, undone, life, portable, exchange, alone)}
     if args.earlier:
         parts["earlier"] = lambda r: earlier(r, args.earlier.resolve())
     if args.part and args.part not in parts:
