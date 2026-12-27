@@ -12,6 +12,12 @@ service they share (MongoDB), and checks that the whole stack is healthy.
 Noa orchestrates; it never vendors. It contains only compose, configuration,
 scripts and docs, and all product code stays in the sibling repositories.
 
+## The Digital Mind package
+
+Noa also builds [one installable package](distribution/README.md) with Abigail, Noah and their suppliers, for Linux, WSL and
+native Windows. It needs none of the services below, and a person who installs it needs no repository. If you want a Digital
+Mind to talk with, that is all you need. The rest of this page is about the stack of services.
+
 ## What it runs
 
 | Tool | Does |
@@ -36,7 +42,7 @@ dependable environment, with services, a worker and health checks, rather
 than a set of dev checkouts.
 
 **Not a fit:** developing one of the tools (use that tool's repo), or native
-Windows (an installer is under analysis, not yet built).
+Windows, for which only the Digital Mind package exists.
 
 ## Try it
 

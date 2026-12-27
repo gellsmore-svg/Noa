@@ -21,6 +21,17 @@ jobs:
       - name: Run Codex review gate tests
         run: bash tests/codex_review_gate_test.sh
 
+  distribution:
+    # Stand-ins take the place of the components, because some of them are private.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install pytest
+      - run: python -m pytest -q distribution/tests
+
   public-install-smoke:
     runs-on: ubuntu-latest
     steps:

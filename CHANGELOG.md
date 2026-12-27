@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+- `distribution/`: a versioned package of the Digital Mind for Linux x64 and Windows x64, with a lock, a reproducible builder, a manifest
+  with every revision and file hash, and a manager that installs, checks, upgrades, goes back and removes without touching a mind.
+- `distribution/`: a package can be used from the unpacked folder, with its minds beside it (`digital-mind portable`).
+- `distribution/`: an upgrade that fails after the switch goes back by itself, with the minds, and an interrupted one is ended by `digital-mind recover`.
+
 ### Fixed
 - MongoDB is published on 127.0.0.1.
 
