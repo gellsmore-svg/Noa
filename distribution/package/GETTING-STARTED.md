@@ -10,11 +10,11 @@ You need one AI host: Claude Code, Codex or Kiro. You do not need Python, Git or
 **Linux, or Windows inside WSL**
 
 ```bash
-tar xzf digital-mind-0.6.1-linux-x64.tar.gz
-./digital-mind-0.6.1/install.sh
+tar xzf digital-mind-0.7.0-linux-x64.tar.gz
+./digital-mind-0.7.0/install.sh
 ```
 
-**Windows**: unpack `digital-mind-0.6.1-windows-x64.zip` with Explorer, and run `install.cmd` in the folder.
+**Windows**: unpack `digital-mind-0.7.0-windows-x64.zip` with Explorer, and run `install.cmd` in the folder.
 
 **Without installing**, on either: unpack it into a folder of its own, and run `digital-mind portable` in the unpacked folder (`./digital-mind portable` on Linux). The minds are then kept
 beside it in `digital-mind-data`, and you use the commands in that folder. Everything moves when you move the folder that holds both.
@@ -122,6 +122,18 @@ An answer holds what was exchanged through that folder. `--returns related` adds
 Without this, `abigail --mind personal exchange process` takes in what has arrived when you say so, and `exchange brief --about "A FEW TELLING WORDS" --send` sends a briefing.
 
 Whoever can read that folder can read what is in it, the company that keeps it in step included.
+
+## Let it think a matter through
+
+When something does not fit together, Abigail works on it, and goes on in a later session if it takes more than one. Noah shows this on the page *Thinking*, and what is related to what on *Meaning*.
+
+```bash
+abigail --mind personal think --list                                   # what there is to think about, and why. No AI is used
+abigail --mind personal think                                          # one session for the first of these, now
+abigail --mind personal exchange automatic --think-a-day 1             # by itself, once a day at most. Without this it does not
+```
+
+One such session took one and a half to two minutes in trials, and 250,000 to 410,000 tokens, most of them read from a cache. `abigail semantics` shows what the mind holds, what changed, and how much there is of what.
 
 ## Kiro
 

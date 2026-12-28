@@ -369,7 +369,7 @@ def earlier(r, package):
     check("the command that is replaced while it runs ends well", not done.stderr.strip(), done.stderr)
     now = status(r)
     check(f"{before.version} goes up to {r.version} with both minds", now["version"] == r.version and [row["memories"] for row in now["minds"]] == [1, 1] and not now["problems"], str(now))
-    again = r.keep("personal", "The stern was caulked on Monday.")
+    again, thought = r.keep("personal", "The stern was caulked on Monday."), think(r)
     r.tool("abigail", "--mind", "personal", "exchange", "connect", r.folder / "Synchronised")
     r.tool("abigail", "--mind", "personal", "exchange", "automatic", "on", "--host", "claude")
     r.tool("abigail", "--mind", "personal", "exchange", "pause")
@@ -377,11 +377,50 @@ def earlier(r, package):
     back = r.tool("digital-mind", "rollback").stdout
     now = status(r)
     check(f"and back to {before.version}, with what was learned since", "reference" in again and now["version"] == before.version and now["minds"][0]["memories"] == 2 and not now["problems"], str(now))
+    # The earlier version does not know relationships, undertakings or judgements of what goes first. It has to work beside them, and leave them alone.
+    beside = r.keep("personal", "The oars are new.")
+    listed = r.tool("abigail", "--mind", "personal", "tasks").stdout
+    check(f"{before.version} remembers, keeps and lists tasks beside what it does not know", "reference" in beside and "caulked" in r.message("personal", "Was the stern caulked?", session="back") and "whether the boat" in listed.lower() and r.held("personal") == 3, str(beside) + listed)
+    r.tool("abigail", "--mind", "personal", "backup", r.folder / "from-before.tgz")
     r.tool("digital-mind", "rollback")
     now = status(r)
     held = json.loads(r.tool("abigail", "--mind", "personal", "exchange", "status", "--json").stdout)["automatic"]
-    check("what goes by itself stayed as it was set, and was not left running under the version that lacks it", held["settings"]["on"] and held["settings"]["paused"] and not held["running"], back + str(held))
-    check("and forth again", now["version"] == r.version and now["minds"][0]["memories"] == 2 and BOAT in r.message("personal", "Is the boat wet?", session="forth"), str(now))
+    knows = tuple(map(int, before.version.split("."))) >= (0, 6, 0)  # what goes by itself came with 0.6.0
+    check("what goes by itself stayed as it was set, and runs on only if both versions have it", held["settings"]["on"] and held["settings"]["paused"] and held["running"] is knows, back + str(held))
+    r.tool("abigail", "--mind", "personal", "exchange", "stop")
+    check("and forth again", now["version"] == r.version and now["minds"][0]["memories"] == 3 and BOAT in r.message("personal", "Is the boat wet?", session="forth"), str(now))
+    after = thought_of(r, thought)
+    check("with the relationships, the thinking and the judgements as they were", after == thought["seen"], f"{after}\n{thought['seen']}")
+    (r.home / "minds" / "personal").rename(r.folder / "aside")  # a copy cannot stand beside the mind it is a copy of
+    r.tool("abigail", "restore", r.folder / "from-before.tgz", "--as", "personal")
+    check("a copy that the earlier version made holds them too", thought_of(r, thought) == thought["seen"], "")
+
+
+def think(r) -> dict:
+    """Something of everything that came with relationships: two things, a relationship and its revision, an undertaking left half done, and a judgement."""
+    turn = r.message("personal", "What lets the water in?", turn="think").split("pass turn '")[1].split("'")[0]
+    boat = json.loads(r.tool("abigail", "--mind", "personal", "semantics", "find", "boat leaks", "--json").stdout)["memories"][0]["key"]
+    with r.server("personal") as server:
+        kept = server.call("abigail.graph_keep", turn=turn, things=[{"as": "a", "name": "Rain", "description": "Water from above.", "because": "It came up.", "grounds": [boat]},
+                                                                    {"as": "b", "name": "Leak", "description": "Water inside.", "because": "It came up.", "grounds": [boat]}],
+                           relationships=[{"as": "r", "from": "a", "to": "b", "label": "causes", "meaning": "The rain runs in at the stern.", "because": "It leaks when it rains.", "carries": "to the second", "grounds": [boat]}])
+        key = kept["keys"]["r"].partition("@")[0]
+        server.call("abigail.graph_keep", turn=turn, relationships=[{"key": key, "label": "shows", "meaning": "The rain only shows where the stern is open.", "because": "It is dry under the cover.", "carries": "to the second", "grounds": [boat]}])
+        one, other = (server.call("abigail.cognition_begin", turn=turn, process="research", matter=matter, because="It is open.", about=[boat]) for matter in ("Whether the boat is open at the stern", "Whether a cover would do"))
+        server.call("abigail.cognition_advance", turn=turn, undertaking=one["id"], done=[{"step": "1", "found": "Nobody looked before."}])
+        judged = server.call("abigail.task_prefer", first=other["task"], then=one["task"], because="It is nearly summer.", reasons=[{"tier": "situational", "weighs": "timeliness", "because": "The season begins."}], turn=turn)
+    check("things are related, thought through and put in an order", kept["status"] == "kept" and judged.get("next") == other["task"], str((kept, one, other, judged)))
+    found = {"key": key, "undertaking": one["id"]}
+    return found | {"seen": thought_of(r, found)}
+
+
+def thought_of(r, thought) -> dict:
+    with r.server("personal") as server:
+        shown = server.call("abigail.graph_look", ref=thought["key"], history=True)
+        doing = server.call("abigail.cognition_find", undertaking=thought["undertaking"])
+        order = server.call("abigail.task_order")
+        counted = {row["unit"]: row["count"] for row in server.call("abigail.mind_describe")["measures"] if row["unit"] in ("things", "relationships", "cognitive undertakings")}
+    return {"means": shown["means"], "history": [row["because"] for row in shown["history"]], "found": [row["found"] for row in doing["found"]], "next": [row["step"] for row in doing["next"]], "order": [[row["task"] for row in group] for group in order["groups"]], **counted}
 
 
 def life(r):

@@ -10,6 +10,9 @@
 - `distribution/`: a mind that takes conversations in by itself rests while the software is upgraded, taken back or removed, and goes on afterwards.
 - `distribution/update.ps1`: one PowerShell command that upgrades an installed Digital Mind on Windows and has its exchange go by itself.
 
+- `distribution/`: Digital Mind 0.7.0, with Abigail 0.7.0 and Noah 0.5.0. The rehearsal follows relationships, unfinished thinking and the order of tasks through an upgrade, a way back,
+  a second upgrade and a copy made in between. It is built and not released.
+
 ### Fixed
 - The public install test ran a Python that newer versions of pipx refuse, and the installer hid why. It uses the system's Python, and the reason is shown.
 - MongoDB is published on 127.0.0.1.
