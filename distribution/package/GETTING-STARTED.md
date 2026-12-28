@@ -10,11 +10,11 @@ You need one AI host: Claude Code, Codex or Kiro. You do not need Python, Git or
 **Linux, or Windows inside WSL**
 
 ```bash
-tar xzf digital-mind-0.7.1-linux-x64.tar.gz
-./digital-mind-0.7.1/install.sh
+tar xzf digital-mind-0.8.0-linux-x64.tar.gz
+./digital-mind-0.8.0/install.sh
 ```
 
-**Windows**: unpack `digital-mind-0.7.1-windows-x64.zip` with Explorer, and run `install.cmd` in the folder.
+**Windows**: unpack `digital-mind-0.8.0-windows-x64.zip` with Explorer, and run `install.cmd` in the folder.
 
 **Without installing**, on either: unpack it into a folder of its own, and run `digital-mind portable` in the unpacked folder (`./digital-mind portable` on Linux). The minds are then kept
 beside it in `digital-mind-data`, and you use the commands in that folder. Everything moves when you move the folder that holds both.
@@ -117,7 +117,10 @@ what Abigail understood, what does not fit, what is open, what she asks you, and
 While it waits, no AI is used. It takes 20 sessions a day at most, unless you set `--sessions-a-day`. `none` there means no limit. `abigail exchange status` says how it stands and what needs you, and `pause`, `resume`, `stop` and `retry` do what they say.
 **Exchange** in Noah has the same. The host has to be signed in: open it once by itself first, and send it a message.
 
-An answer holds what was exchanged through that folder. `--returns related` adds what is directly tied to it. A conversation that says it may not leave is taken in, and what rests on it is left out of every answer.
+What Abigail works out in between, by herself and from other conversations, stands in `Outbox/developments/what-changed.md`, where any assistant that can read the folder finds it. Say *"What is new in Abigail's developments folder?"* Here, `abigail exchange digest` shows the same,
+and `--since YOUR-NAME` what is new since you were last there.
+
+An answer holds what was exchanged through that folder, and so does that file. `--returns related` adds what is directly tied to it. A conversation that says it may not leave is taken in, and what rests on it is left out of every answer.
 
 Without this, `abigail --mind personal exchange process` takes in what has arrived when you say so, and `exchange brief --about "A FEW TELLING WORDS" --send` sends a briefing.
 

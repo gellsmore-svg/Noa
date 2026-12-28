@@ -14,8 +14,12 @@
   a second upgrade and a copy made in between. It is built and not released.
 
 - `distribution/`: Digital Mind 0.7.1, with Abigail 0.7.1 and Noah 0.5.1. The limits a day can each be off, a number, or none. The rehearsal checks that an earlier version still works with a mind that has none.
+- `distribution/`: Digital Mind 0.8.0, with Abigail 0.8.0 and Noah 0.6.0. Conversations, tasks and thinking are chosen from one pool, by what is lost if each waits, and what Abigail finds is told where it is used.
+  Another host goes on when one stalls or cannot be used. What comes of her work is one account, which `abigail exchange digest` shows here and `Outbox/developments` shows to any assistant that can read the folder.
+  This holds what was developed as 0.7.2 and 0.7.3, which were not released. Two parts of the rehearsal are new: what Abigail works out alone is found in the folder, and a mind that is at work in a folder is upgraded, taken back and brought forth again.
 
 ### Fixed
+- `distribution/`, on Windows: the process that takes conversations in by itself no longer grows with every session, and a look at what there is to do takes about 3 seconds where it took 19 on a mind with some hundred memories. Both came of Abigail.
 - The public install test ran a Python that newer versions of pipx refuse, and the installer hid why. It uses the system's Python, and the reason is shown.
 - MongoDB is published on 127.0.0.1.
 
