@@ -1,9 +1,10 @@
 """Drive a built package through its whole life, on the machine this runs on, in a folder of its own.
 
-    PYTHON rehearse.py PACKAGE [--part failures|undone|life|portable|exchange|alone|earlier] [--from EARLIER-PACKAGE]
+    PYTHON rehearse.py PACKAGE [--part failures|undone|life|portable|exchange|alone|found|earlier|carried] [--from EARLIER-PACKAGE]
 
 It uses the real package and no stand-in. A later version, and packages with faults, are made from it by changing single
 files. No AI host and no model takes part: what is said and kept goes through the hook and the tool server that a host uses.
+In one part a small program sits where the host would be. It is started as a host is, by what goes by itself, and calls the same tools.
 Nothing outside the folder it makes is touched. The parts are independent, and can run side by side. With --from, the upgrade
 and the way back are done with the real earlier release too.
 """
@@ -149,6 +150,13 @@ class Server:
 
 
 BOAT, BILL = "The boat leaks at the stern when it rains.", "The invoices go out on the last Friday."
+
+
+def until(true, seconds=60):
+    end = time.monotonic() + seconds
+    while not (there := true()) and time.monotonic() < end:
+        time.sleep(0.5)
+    return there
 
 
 def begin(r):
@@ -298,6 +306,124 @@ def exchange(r):
     check("the other mind has nothing of it", "millimetres" not in r.message("work", "How thick is the stern plank?") and r.held("work") == 1)
 
 
+# It sits where Claude Code would be, in what goes by itself. Started as WORKER it looks once for each session it is allowed. As HOST it does what a model would have been asked to do.
+STAND_IN = """
+import json, sys
+from pathlib import Path
+
+if sys.argv[1] == "WORKER":
+    sys.path.insert(0, str(Path(sys.argv[2]) / "lib"))
+    from abigail import hosts, minds, unattended, worker
+    from abigail.interactive import LocalMind
+    real = unattended.command
+    hosts.find = lambda name, path=None: name
+    unattended.command = lambda *given, **more: [sys.executable, "-I", "-X", "utf8", __file__, "HOST", *real(*given, **more)[1:]]
+    one = worker.Worker(LocalMind(minds.place(sys.argv[3])))
+    for _ in range(12):
+        one.step()
+    print(json.dumps({"unwritten": one.unwritten, "sessions": [[row["kind"], row.get("outcome"), row.get("detail") or row.get("said")] for row in worker.status(one.mind)["sessions"]]}))
+    sys.exit()
+
+import subprocess
+given = sys.argv[2:]
+with open(next(part.partition("=")[2] for part in given if part.startswith("--mcp-config=")), encoding="utf-8") as config:
+    server = json.load(config)["mcpServers"]["abigail"]
+tools, ask, number = subprocess.Popen([server["command"], *server["args"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8"), given[given.index("-p") + 1], 0
+
+def call(method, **params):
+    global number
+    number += 1
+    tools.stdin.write(json.dumps({"jsonrpc": "2.0", "id": number, "method": method, "params": params}) + chr(10))
+    tools.stdin.flush()
+    return json.loads(tools.stdout.readline())["result"]
+
+def use(name, **arguments):
+    text = call("tools/call", name="abigail." + name, arguments=arguments)["content"][0]["text"]
+    if text[:1] != "{" or json.loads(text).get("status") in ("refused", "error"):
+        sys.exit(name + ": " + text)
+    return json.loads(text)
+
+call("initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name": "stand-in", "version": "1"})
+why = {"consequentiality": "New planks have to match."}
+if "exchange_next" in ask:
+    part = use("exchange_next", conversation=ask.split("'")[1])
+    while part["status"] == "read this":
+        for row in part["contributions"]:
+            heard = use("retain", statement=row["text"], kind="experience", attribution="speaker", quote=row["text"], turn=part["turn"], pertinence=why)["reference"][1]
+            if "14 millimetres" in row["text"]:
+                use("retain", statement="Is a plank of 14 millimetres thick enough for the stern?", kind="question", attribution="self", turn=part["turn"], grounds=[heard], pertinence=why)
+        part = use("exchange_next", done=part["turn"])
+elif "cognition_begin" in ask:
+    turn, about = ask.split("Pass turn '")[1].split("'")[0], ask.split("about ")[1].split(": ")[0].split(", ")
+    doing = use("cognition_begin", turn=turn, process="research", matter="Whether the plank is thick enough", because="It was open.", about=about)["id"]
+    found = use("retain", statement="A plank of 14 millimetres is thinner than the stern needs, since it carries the rudder.", kind="inference", attribution="self", turn=turn, grounds=about,
+                relates=[{"key": about[0], "relation": "answers"}], pertinence=why)["reference"][1]
+    while left := [row["step"] for row in use("cognition_find", undertaking=doing)["next"]]:
+        use("cognition_advance", turn=turn, undertaking=doing, done=[{"step": left[0], "found": "Worked through."}])
+    use("cognition_advance", turn=turn, undertaking=doing, finish={"account": "It is too thin.", "remains": "Nothing."})
+tools.stdin.close()
+tools.wait(timeout=20)
+print(json.dumps({"type": "result", "is_error": False, "result": "Done.", "usage": {"input_tokens": 100, "output_tokens": 10}, "permission_denials": []}))
+"""
+
+
+def found(r):
+    """What Abigail works out by herself can be found in the folder by an assistant that was not there, and only what may be."""
+    begin(r)
+    place, log = r.folder / "Synchronised" / "Rowing", r.folder / "Synchronised" / "Rowing" / "Outbox" / "developments"
+    place.parent.mkdir()
+
+    def said(*words):
+        return r.tool("abigail", "--mind", "personal", "exchange", *words).stdout
+
+    def talk(name, platform, words, **more):
+        (place / "Inbox" / f"{name}.json").write_text(json.dumps({
+            "format": "abigail.exchange/1", "kind": "conversation", "id": name, "source": {"platform": platform}, "participants": [{"id": "r", "name": "Rowan", "role": "human"}],
+            "contributions": [{"by": "r", "kind": "transcript", "text": words, **more}]}), encoding="utf-8")
+
+    def works():
+        done = json.loads(r.run([str(r.program() / "python" / ("python.exe" if WINDOWS else "bin/python3")), "-I", "-X", "utf8", str(r.folder / "stand_in.py"), "WORKER", str(r.program()), "personal"]).stdout)
+        check("every session ended well, and nothing went wrong in writing", not done["unwritten"] and all(row[1] == "done" for row in done["sessions"]), str(done))
+
+    def there():
+        """All that an assistant sees that can read the folder and nothing else."""
+        return {path.name: path.read_text(encoding="utf-8") for path in log.iterdir()}
+
+    (r.folder / "stand_in.py").write_text(STAND_IN, encoding="utf-8")
+    said("connect", place)
+    said("automatic", "on", "--host", "claude", "--every", "2", "--no-limits")
+    talk("talk-1", "ChatGPT", "I measured the stern plank, and it is 14 millimetres.")
+    works()
+    sessions = [row["kind"] for row in json.loads(said("status", "--json"))["automatic"]["sessions"]]
+    look, answer = json.loads(there()["what-changed.json"]), "".join(path.read_text(encoding="utf-8") for path in (place / "Outbox").glob("*.md"))
+    worked_out = next((row for row in look["understood"]["shown"] if "carries the rudder" in row["says"]), None)
+    check("she read a conversation, and then thought by herself", "think" in " ".join(sessions) and "carries the rudder" not in answer, str(sessions) + answer[:800])
+    check("what she worked out alone stands in the folder, with whose view it is and what it rests on", worked_out and worked_out["from"] and worked_out["rests_on"] and "carries the rudder" in there()["what-changed.md"], str(look)[:1500])
+    index = json.loads(there()["index.json"])
+    held = json.loads(there()[index["files"][0]["file"] + ".json"])["developments"] if "file" in index["files"][0] else json.loads(there()["developments-0001.json"])["developments"]
+    check("the same development, with the same id, is in the log that the index names", worked_out["id"] in [row["id"] for row in held], str(index))
+    check("the guide tells an assistant where to look", "what-changed.md" in (place / "START-HERE.md").read_text(encoding="utf-8"), "")
+    check("what was said to her at this computer, and never there, is not in it", BOAT not in str(there()) and BILL not in str(there()), "")
+
+    talk("talk-2", "Claude", "So the plank is too thin, and I will buy a thicker one.", refs=[worked_out["id"]])
+    before = {path.name: path.stat().st_mtime_ns for path in log.glob("developments-*")}
+    works()
+    became = json.loads(said("digest", "--about", worked_out["id"].partition("@")[0], "--json"))["became"]
+    check("a conversation with another assistant that names it is known as having looked at it", [row["conversation"] for row in became["inspected"]] == ["talk-2"] and became["published"], str(became))
+    works()
+    after = {path.name: path.stat().st_mtime_ns for path in log.glob("developments-*")}
+    works()
+    check("what is there is not written again", after == {path.name: path.stat().st_mtime_ns for path in log.glob("developments-*")} and set(before) <= set(after), str((before, after)))
+
+    r.install(new := r.variant("new", "9.1.0"))
+    shutil.rmtree(new)
+    works()
+    check("an upgrade leaves the log as it was", after == {path.name: path.stat().st_mtime_ns for path in log.glob("developments-*")}, str(there())[:800])
+    r.tool("abigail", "--mind", "personal", "withdraw", worked_out["id"].partition("@")[0])
+    works()
+    check("words that are withdrawn are taken out of every file, and the entry says so", "carries the rudder" not in str(there()) and "withdrawn" in there()["developments-0001.md"], str(there())[:1500])
+
+
 def alone(r):
     """What goes by itself: it answers, survives a kill and an upgrade, and ends with the software. The reading is done here, so no host is started."""
     begin(r)
@@ -309,12 +435,6 @@ def alone(r):
 
     def now():
         return json.loads(said("status", "--json"))["automatic"]
-
-    def until(true, seconds=60):
-        end = time.monotonic() + seconds
-        while not (found := true()) and time.monotonic() < end:
-            time.sleep(0.5)
-        return found
 
     def answers():
         return [path for path in (place / "Outbox").iterdir() if path.suffix == ".md"]
@@ -358,6 +478,63 @@ def alone(r):
     gone = until(lambda: not r.root.exists(), 30)
     listed = subprocess.run(["tasklist", "/FI", f"PID eq {process}", "/NH"] if WINDOWS else ["ps", "-p", str(process)] if shutil.which("ps") else ["ls", f"/proc/{process}"], capture_output=True, text=True, check=False).stdout
     check("and it ends when the software is removed", gone and "python" not in listed and str(process) not in listed, listed)
+
+
+def carried(r, package):
+    """A mind of the earlier release that is connected to a folder and at work there: upgraded while it runs, taken back, and brought forth again."""
+    before = Rehearsal(package, r.folder / "before")
+    before.root, before.home, before.environment = r.root, r.home, r.environment
+    begin(before)
+    place = r.folder / "Synchronised" / "Rowing"
+    place.parent.mkdir()
+    log = place / "Outbox" / "developments"
+
+    def said(*words):
+        return r.tool("abigail", "--mind", "personal", "exchange", *words).stdout
+
+    def now():
+        return json.loads(said("status", "--json"))["automatic"]
+
+    def answers():
+        return sorted(path.name for path in (place / "Outbox").iterdir() if path.suffix == ".md")
+
+    def written():
+        return {path.name: path.stat().st_mtime_ns for path in log.glob("developments-*")}
+
+    said("connect", place)
+    said("automatic", "on", "--host", "claude", "--sessions-a-day", "1")
+    said("pause")
+    words = "I measured the stern plank, and it is 14 millimetres."
+    (place / "Inbox" / "talk.json").write_text(json.dumps({
+        "format": "abigail.exchange/1", "kind": "conversation", "id": "talk-1", "source": {"platform": "ChatGPT"}, "participants": [{"id": "r", "name": "Rowan", "role": "human"}],
+        "contributions": [{"by": "r", "kind": "transcript", "text": words}]}), encoding="utf-8")
+    said("import")
+    with r.server("personal") as server:
+        part = server.call("abigail.exchange_next")
+        server.call("abigail.retain", statement="The stern plank is 14 millimetres thick.", kind="observation", attribution="speaker", turn=part["turn"], quote=words,
+                    pertinence={"consequentiality": "New planks have to match."})
+        server.call("abigail.retain", statement="A plank of 14 millimetres is thinner than the stern needs.", kind="inference", attribution="self", turn=part["turn"], quote=words,
+                    pertinence={"consequentiality": "New planks have to match."})
+        server.call("abigail.exchange_next", done=part["turn"])
+    said("resume")
+    said("start")
+    check(f"{before.version} answers a conversation, and is at work", until(answers) and now()["running"] and not log.exists(), str(now()))
+    settings, sent = now()["settings"], answers()
+
+    r.tool("digital-mind", "upgrade", r.archive, "--no-path")
+    there = until(lambda: (log / "index.json").is_file() and (log / "what-changed.md").read_text(encoding="utf-8"))
+    check(f"after the upgrade to {r.version} it runs on, and what it had worked out before stands in the folder, without a host and without anybody asking",
+          there and "thinner than the stern needs" in there and now()["running"] and not now()["sessions"] and BOAT not in there, str(there)[:900] + str(now()))
+    kept = {name: value for name, value in now()["settings"].items() if name in settings}
+    check("with the settings as they were, no answer sent twice, and a guide that says where to look", kept == settings and answers() == sent and "what-changed.md" in (place / "START-HERE.md").read_text(encoding="utf-8"), f"{settings} {now()} {answers()}")
+    first = written()
+    r.tool("digital-mind", "rollback")
+    time.sleep(8)
+    check(f"{before.version} works on beside a log that it does not know", now()["running"] and answers() == sent and written() == first and not now().get("problems"), str(now()))
+    r.tool("digital-mind", "rollback")
+    time.sleep(8)
+    check("and forth again nothing is written anew", now()["running"] and answers() == sent and written() == first, str(now()))
+    said("stop")
 
 
 def earlier(r, package):
@@ -483,9 +660,7 @@ def life(r):
     asked = r.tool("digital-mind", "remove", ok=False)
     check("removal asks first", asked.returncode != 0 and "--yes" in asked.stderr and r.root.exists())
     r.tool("digital-mind", "remove", "--yes")
-    until = time.monotonic() + 20
-    while r.root.exists() and time.monotonic() < until:
-        time.sleep(0.3)
+    until(lambda: not r.root.exists(), 20)
     check("the software is gone, and the minds are not", not r.root.exists() and (r.home / "minds" / "work" / "log" / "records.jsonl").is_file(), str(list(r.root.rglob("*"))[:5] if r.root.exists() else ""))
     r.install(r.package)
     check("installed again, it finds them", r.held("personal") == 2 and r.held("work") == 1)
@@ -494,12 +669,12 @@ def life(r):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("package", type=Path)
-    parser.add_argument("--part", choices=("failures", "life", "undone", "portable", "exchange", "alone", "earlier"))
+    parser.add_argument("--part", choices=("failures", "life", "undone", "portable", "exchange", "alone", "found", "earlier", "carried"))
     parser.add_argument("--from", dest="earlier", type=Path, help="The package of the release before this one.")
     args = parser.parse_args()
-    parts = {part.__name__: part for part in (failures, undone, life, portable, exchange, alone)}
+    parts = {part.__name__: part for part in (failures, undone, life, portable, exchange, alone, found)}
     if args.earlier:
-        parts["earlier"] = lambda r: earlier(r, args.earlier.resolve())
+        parts |= {"earlier": lambda r: earlier(r, args.earlier.resolve()), "carried": lambda r: carried(r, args.earlier.resolve())}
     if args.part and args.part not in parts:
         parser.error("this part needs --from")
     for name, part in parts.items():
