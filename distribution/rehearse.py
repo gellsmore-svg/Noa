@@ -373,7 +373,7 @@ def earlier(r, package):
     r.tool("abigail", "--mind", "personal", "exchange", "connect", r.folder / "Synchronised")
     r.tool("abigail", "--mind", "personal", "exchange", "automatic", "on", "--host", "claude")
     r.tool("abigail", "--mind", "personal", "exchange", "pause")
-    r.tool("abigail", "--mind", "personal", "exchange", "automatic", "--no-limits")
+    r.tool("abigail", "--mind", "personal", "exchange", "automatic", "--no-limits", "--tells", "nothing")
     r.tool("abigail", "--mind", "personal", "exchange", "start")
     back = r.tool("digital-mind", "rollback").stdout
     now = status(r)
@@ -389,7 +389,7 @@ def earlier(r, package):
     now = status(r)
     held = json.loads(r.tool("abigail", "--mind", "personal", "exchange", "status", "--json").stdout)["automatic"]
     knows = tuple(map(int, before.version.split("."))) >= (0, 6, 0)  # what goes by itself came with 0.6.0
-    check("what goes by itself stayed as it was set, and runs on only if both versions have it", held["settings"]["on"] and held["settings"]["paused"] and held["allowances"]["think_a_day"]["state"] == "no limit" and held["running"] is knows, back + str(held))
+    check("what goes by itself stayed as it was set, and runs on only if both versions have it", held["settings"]["on"] and held["settings"]["paused"] and held["settings"]["tells"] == "nothing" and held["allowances"]["think_a_day"]["state"] == "no limit" and held["running"] is knows, back + str(held))
     r.tool("abigail", "--mind", "personal", "exchange", "stop")
     check("and forth again", now["version"] == r.version and now["minds"][0]["memories"] == 3 and BOAT in r.message("personal", "Is the boat wet?", session="forth"), str(now))
     after = thought_of(r, thought)
@@ -412,7 +412,8 @@ def think(r) -> dict:
         one, other = (server.call("abigail.cognition_begin", turn=turn, process="research", matter=matter, because="It is open.", about=[boat]) for matter in ("Whether the boat is open at the stern", "Whether a cover would do"))
         server.call("abigail.cognition_advance", turn=turn, undertaking=one["id"], done=[{"step": "1", "found": "Nobody looked before."}])
         judged = server.call("abigail.task_prefer", first=other["task"], then=one["task"], because="It is nearly summer.", reasons=[{"tier": "situational", "weighs": "timeliness", "because": "The season begins."}], turn=turn)
-    check("things are related, thought through and put in an order", kept["status"] == "kept" and judged.get("next") == other["task"], str((kept, one, other, judged)))
+        across = server.call("abigail.work_prefer", first=other["id"], then=one["id"], because="It is nearly summer.", reasons=[{"tier": "situational", "weighs": "timeliness", "because": "The season begins."}], turn=turn)
+    check("things are related, thought through and put in an order", kept["status"] == "kept" and judged.get("next") == other["task"] and across.get("status") == "judged", str((kept, one, other, judged, across)))
     found = {"key": key, "undertaking": one["id"]}
     return found | {"seen": thought_of(r, found)}
 
@@ -421,9 +422,9 @@ def thought_of(r, thought) -> dict:
     with r.server("personal") as server:
         shown = server.call("abigail.graph_look", ref=thought["key"], history=True)
         doing = server.call("abigail.cognition_find", undertaking=thought["undertaking"])
-        order = server.call("abigail.task_order")
+        order, waits = server.call("abigail.task_order"), server.call("abigail.work_find", limit=20)
         counted = {row["unit"]: row["count"] for row in server.call("abigail.mind_describe")["measures"] if row["unit"] in ("things", "relationships", "cognitive undertakings")}
-    return {"means": shown["means"], "history": [row["because"] for row in shown["history"]], "found": [row["found"] for row in doing["found"]], "next": [row["step"] for row in doing["next"]], "order": [[row["task"] for row in group] for group in order["groups"]], **counted}
+    return {"means": shown["means"], "history": [row["because"] for row in shown["history"]], "found": [row["found"] for row in doing["found"]], "next": [row["step"] for row in doing["next"]], "order": [[row["task"] for row in group] for group in order["groups"]], "waits": [row["name"] for row in waits["waiting"]], **counted}
 
 
 def life(r):
