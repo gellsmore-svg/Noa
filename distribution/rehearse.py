@@ -373,10 +373,13 @@ def earlier(r, package):
     r.tool("abigail", "--mind", "personal", "exchange", "connect", r.folder / "Synchronised")
     r.tool("abigail", "--mind", "personal", "exchange", "automatic", "on", "--host", "claude")
     r.tool("abigail", "--mind", "personal", "exchange", "pause")
+    r.tool("abigail", "--mind", "personal", "exchange", "automatic", "--no-limits")
     r.tool("abigail", "--mind", "personal", "exchange", "start")
     back = r.tool("digital-mind", "rollback").stdout
     now = status(r)
     check(f"and back to {before.version}, with what was learned since", "reference" in again and now["version"] == before.version and now["minds"][0]["memories"] == 2 and not now["problems"], str(now))
+    limits = [json.loads(r.tool("abigail", "--mind", "personal", "exchange", "status", "--json").stdout)["automatic"]["settings"].get(name) for name in ("sessions_a_day", "think_a_day")]
+    check(f"{before.version} goes by numbers where there was no limit", limits in ([20, 0], [20, None]) if tuple(map(int, before.version.split("."))) < (0, 7, 1) else limits == [None, None], str(limits))
     # The earlier version does not know relationships, undertakings or judgements of what goes first. It has to work beside them, and leave them alone.
     beside = r.keep("personal", "The oars are new.")
     listed = r.tool("abigail", "--mind", "personal", "tasks").stdout
@@ -386,7 +389,7 @@ def earlier(r, package):
     now = status(r)
     held = json.loads(r.tool("abigail", "--mind", "personal", "exchange", "status", "--json").stdout)["automatic"]
     knows = tuple(map(int, before.version.split("."))) >= (0, 6, 0)  # what goes by itself came with 0.6.0
-    check("what goes by itself stayed as it was set, and runs on only if both versions have it", held["settings"]["on"] and held["settings"]["paused"] and held["running"] is knows, back + str(held))
+    check("what goes by itself stayed as it was set, and runs on only if both versions have it", held["settings"]["on"] and held["settings"]["paused"] and held["allowances"]["think_a_day"]["state"] == "no limit" and held["running"] is knows, back + str(held))
     r.tool("abigail", "--mind", "personal", "exchange", "stop")
     check("and forth again", now["version"] == r.version and now["minds"][0]["memories"] == 3 and BOAT in r.message("personal", "Is the boat wet?", session="forth"), str(now))
     after = thought_of(r, thought)

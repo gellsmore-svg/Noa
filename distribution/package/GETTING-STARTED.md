@@ -10,11 +10,11 @@ You need one AI host: Claude Code, Codex or Kiro. You do not need Python, Git or
 **Linux, or Windows inside WSL**
 
 ```bash
-tar xzf digital-mind-0.7.0-linux-x64.tar.gz
-./digital-mind-0.7.0/install.sh
+tar xzf digital-mind-0.7.1-linux-x64.tar.gz
+./digital-mind-0.7.1/install.sh
 ```
 
-**Windows**: unpack `digital-mind-0.7.0-windows-x64.zip` with Explorer, and run `install.cmd` in the folder.
+**Windows**: unpack `digital-mind-0.7.1-windows-x64.zip` with Explorer, and run `install.cmd` in the folder.
 
 **Without installing**, on either: unpack it into a folder of its own, and run `digital-mind portable` in the unpacked folder (`./digital-mind portable` on Linux). The minds are then kept
 beside it in `digital-mind-data`, and you use the commands in that folder. Everything moves when you move the folder that holds both.
@@ -114,7 +114,7 @@ irm https://github.com/gellsmore-svg/Noah/releases/latest/download/update.ps1 | 
 From then on there is nothing to do on this computer. A conversation that arrives in `Inbox` is taken in by your AI host, with your own sign-in, and an answer goes to `Outbox`:
 what Abigail understood, what does not fit, what is open, what she asks you, and which tasks she took on or suggests. Go on where you were, and say *"Read the newest answer in Outbox."*
 
-While it waits, no AI is used. It takes 20 sessions a day at most, unless you set `--sessions-a-day`. `abigail exchange status` says how it stands and what needs you, and `pause`, `resume`, `stop` and `retry` do what they say.
+While it waits, no AI is used. It takes 20 sessions a day at most, unless you set `--sessions-a-day`. `none` there means no limit. `abigail exchange status` says how it stands and what needs you, and `pause`, `resume`, `stop` and `retry` do what they say.
 **Exchange** in Noah has the same. The host has to be signed in: open it once by itself first, and send it a message.
 
 An answer holds what was exchanged through that folder. `--returns related` adds what is directly tied to it. A conversation that says it may not leave is taken in, and what rests on it is left out of every answer.
@@ -131,9 +131,10 @@ When something does not fit together, Abigail works on it, and goes on in a late
 abigail --mind personal think --list                                   # what there is to think about, and why. No AI is used
 abigail --mind personal think                                          # one session for the first of these, now
 abigail --mind personal exchange automatic --think-a-day 1             # by itself, once a day at most. Without this it does not
+abigail --mind personal exchange automatic --no-limits                 # as often as something is open, her own tasks included
 ```
 
-One such session took one and a half to two minutes in trials, and 250,000 to 410,000 tokens, most of them read from a cache. `abigail semantics` shows what the mind holds, what changed, and how much there is of what.
+One such session took one and a half to two minutes in trials, and 250,000 to 410,000 tokens, most of them read from a cache. Without limits she can use up what your AI plan allows, and then waits for it like you do. `abigail semantics` shows what the mind holds, what changed, and how much there is of what.
 
 ## Kiro
 
