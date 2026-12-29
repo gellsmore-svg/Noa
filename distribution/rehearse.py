@@ -516,21 +516,29 @@ def carried(r, package):
         server.call("abigail.retain", statement="A plank of 14 millimetres is thinner than the stern needs.", kind="inference", attribution="self", turn=part["turn"], quote=words,
                     pertinence={"consequentiality": "New planks have to match."})
         server.call("abigail.exchange_next", done=part["turn"])
+    kept = r.keep("personal", "The new planks are of oak.")["reference"][1]
+    with r.server("personal") as server:
+        done = server.call("abigail.task_suggest", what="Say how long the new planks last.", whom=["abigail"], evidence=[kept], because="They were asked about.", serves="Keep the boat afloat",
+                           enough_when="The years are known.", found="Thirty years.", turn=r.message("personal", "How long do they last?", turn="last").split("pass turn '")[1].split("'")[0])
+    r.tool("abigail", "--mind", "personal", "correct", kept, "The new planks are of pine.")
     said("resume")
     said("start")
-    check(f"{before.version} answers a conversation, and is at work", until(answers) and now()["running"] and not log.exists(), str(now()))
+    logs = tuple(map(int, before.version.split("."))) >= (0, 8, 0)  # what came of the work stands in the folder since 0.8.0
+    check(f"{before.version} answers a conversation, and is at work", until(answers) and now()["running"] and (until((log / "index.json").is_file) if logs else not log.exists()), str(now()))
     settings, sent = now()["settings"], answers()
 
     r.tool("digital-mind", "upgrade", r.archive, "--no-path")
     there = until(lambda: (log / "index.json").is_file() and (log / "what-changed.md").read_text(encoding="utf-8"))
     check(f"after the upgrade to {r.version} it runs on, and what it had worked out before stands in the folder, without a host and without anybody asking",
           there and "thinner than the stern needs" in there and now()["running"] and not now()["sessions"] and BOAT not in there, str(there)[:900] + str(now()))
+    waits = json.loads(r.tool("abigail", "--mind", "personal", "waiting", "--json").stdout)
+    check("work that was finished, and rests on what was put otherwise since, waits to be looked at again", done["standing"] == "realised" and done["task"] in [row["name"] for row in waits["waiting"]] and "work" in waits["only_when_asked"], f"{done} {waits}"[:900])
     kept = {name: value for name, value in now()["settings"].items() if name in settings}
     check("with the settings as they were, no answer sent twice, and a guide that says where to look", kept == settings and answers() == sent and "what-changed.md" in (place / "START-HERE.md").read_text(encoding="utf-8"), f"{settings} {now()} {answers()}")
     first = written()
     r.tool("digital-mind", "rollback")
     time.sleep(8)
-    check(f"{before.version} works on beside a log that it does not know", now()["running"] and answers() == sent and written() == first and not now().get("problems"), str(now()))
+    check(f"{before.version} works on beside the log" + ("" if logs else " that it does not know"), now()["running"] and answers() == sent and written() == first and not now().get("problems"), str(now()))
     r.tool("digital-mind", "rollback")
     time.sleep(8)
     check("and forth again nothing is written anew", now()["running"] and answers() == sent and written() == first, str(now()))
