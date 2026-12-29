@@ -19,6 +19,8 @@
   This holds what was developed as 0.7.2 and 0.7.3, which were not released. Two parts of the rehearsal are new: what Abigail works out alone is found in the folder, and a mind that is at work in a folder is upgraded, taken back and brought forth again.
 - `distribution/`: Digital Mind 0.8.1, with Abigail 0.8.1 and Noah 0.6.0. It takes the place of 0.8.0, which was not released. Finished work is taken up again when something that it rests on has changed, once for each new reason
   and without going round in a circle. What a stop or an upgrade cut short is taken up again too. The rehearsal finds such work after an upgrade.
+- `distribution/`: Digital Mind 0.8.2, with Abigail 0.8.2 and Noah 0.6.0. It takes the place of 0.8.1, which was not released. A task that has much to say is given in a length that every host shows whole, with each changed memory once,
+  and with a way to read on. What no session could read before comes back once.
 
 ### Fixed
 - `distribution/`, on Windows: the process that takes conversations in by itself no longer grows with every session, and a look at what there is to do takes about 3 seconds where it took 19 on a mind with some hundred memories. Both came of Abigail.
