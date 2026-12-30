@@ -10,11 +10,11 @@ You need one AI host: Claude Code, Codex or Kiro. You do not need Python, Git or
 **Linux, or Windows inside WSL**
 
 ```bash
-tar xzf digital-mind-0.8.2-linux-x64.tar.gz
-./digital-mind-0.8.2/install.sh
+tar xzf digital-mind-0.8.3-linux-x64.tar.gz
+./digital-mind-0.8.3/install.sh
 ```
 
-**Windows**: unpack `digital-mind-0.8.2-windows-x64.zip` with Explorer, and run `install.cmd` in the folder.
+**Windows**: unpack `digital-mind-0.8.3-windows-x64.zip` with Explorer, and run `install.cmd` in the folder.
 
 **Without installing**, on either: unpack it into a folder of its own, and run `digital-mind portable` in the unpacked folder (`./digital-mind portable` on Linux). The minds are then kept
 beside it in `digital-mind-data`, and you use the commands in that folder. Everything moves when you move the folder that holds both.
