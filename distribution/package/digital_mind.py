@@ -333,8 +333,77 @@ def _hold_one(preferred: Path | None, fallback: Path | None, name: str, now: dic
     return {"name": name, "note": None, "where": None}
 
 
+def _recorded_previous(note: dict) -> dict:
+    previous = note.get("previous")
+    return previous if isinstance(previous, dict) else {}
+
+
+def _open_cognition_only(note: dict) -> bool:
+    uncertain = note.get("uncertain") or []
+    return bool(uncertain) and all("a cognitive session is still open" in str(item) for item in uncertain)
+
+
+def _legacy_blocked(note: dict) -> bool:
+    """Uncertainty a legacy restart must not pass over.
+
+    An open cognitive session is withheld by the exchange pause, which is put back with the other settings.
+    While that pause is on, the worker does not take the session up. A session lock, a status that could not
+    be read, or an open session with the pause off means the restart is not known to be safe.
+    """
+    if not note.get("uncertain"):
+        return False
+    return not (_open_cognition_only(note) and _recorded_previous(note).get("paused"))
+
+
+def _legacy_release(version: Path, row: dict) -> dict:
+    """The destination has no upgrade-release. That is a legacy package, not a failed release.
+
+    Put the recorded settings back with the package that wrote the pause. That command does not start the
+    worker. Then ask the destination for its own ``exchange start``, and only when the pause showed the
+    worker running and then stopped. Resume and sign-in are not asked of the destination. A start this
+    version does not have is not done, and the pause is retained when a safe restart cannot be established.
+    """
+    name = row["name"]
+    note = row["note"] if isinstance(row.get("note"), dict) else {}
+    kept = {"released": False, "restored": False, "started": False, "uncertain": True}
+    if not _quiescent(note) or _legacy_blocked(note) or row.get("where") is None:
+        say(f"  '{name}' stays paused. This version cannot lift the pause, so the worker was not started.")
+        return kept
+    try:
+        restored = _exchange(row["where"], name, "upgrade-restore", "--json")
+    except (Stop, ValueError, subprocess.TimeoutExpired) as error:
+        if _unsupported(error):
+            say(f"  '{name}' stays paused. This version cannot lift the pause, so the worker was not started.")
+        else:
+            say(f"  '{name}' stays paused. It is not known whether the pause was lifted, so the worker was not started.")
+        return kept
+    if not isinstance(restored, dict) or restored.get("restored") is not True or restored.get("started"):
+        say(f"  '{name}' stays paused. It is not known whether the pause was lifted, so the worker was not started.")
+        return kept
+    previous = _recorded_previous(note)
+    if not (previous.get("on") and note.get("observed") == "running"):
+        return {"released": True, "restored": True, "started": False}
+    try:
+        run(version, "abigail.py", "--mind", name, "exchange", "start")
+    except (Stop, ValueError, subprocess.TimeoutExpired) as error:
+        if _unsupported(error):
+            say(f"  '{name}' stays paused. This version cannot lift the pause, so the worker was not started.")
+        else:
+            say(f"  '{name}' stays paused. It is not known whether the pause was lifted, so the worker was not started.")
+        return {"released": False, "restored": True, "started": False, "uncertain": True}
+    if by_itself(version, name).get("running") is not True:
+        say(f"  '{name}' stays paused. It is not known whether the pause was lifted, so the worker was not started.")
+        return {"released": False, "restored": True, "started": False, "uncertain": True}
+    say(f"  '{name}' takes conversations in by itself again.")
+    return {"released": True, "restored": True, "started": True}
+
+
 def _settle_holds(held: list[dict], command: str, version: Path | None) -> list[dict]:
-    """Lift recorded pauses with one version. A failure keeps the pause and does not start the worker."""
+    """Lift recorded pauses with one version. A failure keeps the pause and does not start the worker.
+
+    A destination that has no such command is a legacy package. A release that fails, times out, or returns
+    an answer that cannot be read is not that, and it does not fall through to starting the worker.
+    """
     notes = []
     for row in held:
         if not row.get("note") or version is None:
@@ -342,6 +411,9 @@ def _settle_holds(held: list[dict], command: str, version: Path | None) -> list[
         try:
             note = _exchange(version, row["name"], command, "--json")
         except (Stop, ValueError, subprocess.TimeoutExpired) as error:
+            if _unsupported(error) and command == "upgrade-release":
+                notes.append(_legacy_release(version, row))
+                continue
             if _unsupported(error):
                 say(f"  '{row['name']}' stays paused. This version cannot lift the pause, so the worker was not started.")
             else:
