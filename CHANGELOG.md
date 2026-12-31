@@ -23,6 +23,7 @@
   and with a way to read on. What no session could read before comes back once.
 - `distribution/`: Digital Mind 0.8.3, with Abigail 0.8.3 and Noah 0.6.0. It takes the place of 0.8.2, which was not released. A conversation file may name Abigail among those who took part, and may use names such as "Sam (ChatGPT)".
   A refused file is not listed any more once a later one has brought all that it says. A conversation that may bring what other work waits for is read first.
+- `distribution/`: Digital Mind 0.8.4, with Abigail 0.8.4 and Noah 0.6.0. A mind can be saved at one checkpoint, brought back unable to claim work, and handed to the installation that continues. An older backup still comes back. The way a mind is stored is unchanged.
 
 ### Fixed
 - `distribution/`, on Windows: the process that takes conversations in by itself no longer grows with every session, and a look at what there is to do takes about 3 seconds where it took 19 on a mind with some hundred memories. Both came of Abigail.
