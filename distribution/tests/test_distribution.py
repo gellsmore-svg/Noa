@@ -76,7 +76,7 @@ def main():
             else:
                 record = json.loads(note.read_text()); note.unlink()
                 previous = record.get("previous") or {}
-                started = command == "upgrade-release" and record.get("observed") == "running" and previous.get("on") and not previous.get("paused")
+                started = command == "upgrade-release" and record.get("observed") == "running" and previous.get("on") and record.get("after") == "stopped" and not record.get("uncertain")
                 if started: runs.touch()
                 if previous.get("at_login"): (home / "at-login").touch()
                 with open(line, "a") as out: out.write(command + "\\n")
