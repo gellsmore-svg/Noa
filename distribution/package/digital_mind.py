@@ -234,31 +234,126 @@ def carry(new: Path, old: Path | None, to: str) -> list[dict]:
 # --- what goes by itself ----------------------------------------------------------------------
 
 def by_itself(version: Path, name: str) -> dict:
-    """Whether a mind takes conversations in by itself, and whether that starts at sign-in. Versions before 0.6.0 do not."""
-    with contextlib.suppress(Stop, ValueError, KeyError, subprocess.TimeoutExpired):
-        return json.loads(run(version, "abigail.py", "--mind", name, "exchange", "status", "--json"))["automatic"]
-    return {"running": False, "at_login": False}
+    """Whether a mind takes conversations in by itself. A status that cannot be read is not a stop."""
+    unknown = {"running": None, "at_login": False, "capable": False, "indeterminate": True}
+    try:
+        found = json.loads(run(version, "abigail.py", "--mind", name, "exchange", "status", "--json"))
+    except (Stop, ValueError, subprocess.TimeoutExpired):
+        return unknown
+    automatic = found.get("automatic") if isinstance(found, dict) else None
+    if not isinstance(automatic, dict) or "running" not in automatic:
+        return {"running": False, "at_login": False, "capable": False, "indeterminate": False}
+    if automatic.get("running") is None:
+        return {"running": None, "at_login": bool(automatic.get("at_login")), "capable": True, "indeterminate": True}
+    return {"running": bool(automatic["running"]), "at_login": bool(automatic.get("at_login")), "capable": True, "indeterminate": False}
+
+
+def _exchange(version: Path, name: str, *words: str) -> dict:
+    """One exchange command, as JSON. A missing command or a broken answer is a failure, not a stop."""
+    found = json.loads(run(version, "abigail.py", "--mind", name, "exchange", *words))
+    if not isinstance(found, dict):
+        raise ValueError("The answer was not a record.")
+    return found
+
+
+def _hold_one(preferred: Path | None, fallback: Path | None, name: str, now: dict) -> dict:
+    """Record a pause with the incoming version when it knows how, and otherwise with the one in use."""
+    for version in dict.fromkeys(path for path in (preferred, fallback) if path):
+        try:
+            note = _exchange(version, name, "upgrade-hold", "--json")
+        except (Stop, ValueError, subprocess.TimeoutExpired):
+            continue
+        if (now["running"] or note.get("observed") == "running") and note.get("after") != "stopped":
+            with contextlib.suppress(Stop, ValueError, subprocess.TimeoutExpired):
+                _exchange(version, name, "upgrade-restore", "--json")
+            raise Stop(f"'{name}' was still at work after the pause, so nothing was changed.")
+        if note.get("after") == "stopped" or note.get("observed") == "stopped":
+            say(f"  '{name}' pauses background work for the upgrade.")
+        return {"name": name, "note": note, "where": version}
+    if now["indeterminate"] or now["running"] or now["at_login"]:
+        raise Stop(f"It is not known whether '{name}' is still at work, and the pause could not be recorded, so nothing was changed.")
+    return {"name": name, "note": None, "where": None}
+
+
+def _fallback(version: Path, row: dict, command: str) -> dict:
+    """An older package has no upgrade pause. Put back what was recorded, and do not call a stop a completion."""
+    previous = (row.get("note") or {}).get("previous") or {}
+    observed = (row.get("note") or {}).get("observed")
+
+    def attempt(*words: str) -> None:
+        run(version, "abigail.py", "--mind", row["name"], "exchange", *words)
+
+    if previous.get("paused") is False:
+        with contextlib.suppress(Stop, subprocess.TimeoutExpired):
+            attempt("resume")
+    if previous.get("at_login"):
+        with contextlib.suppress(Stop, subprocess.TimeoutExpired):
+            attempt("at-login", "on")
+    if command != "upgrade-release" or not previous.get("on", True) or previous.get("paused") or observed != "running":
+        return {"released": command == "upgrade-release", "restored": command == "upgrade-restore", "started": False}
+    try:
+        attempt("start")
+    except (Stop, subprocess.TimeoutExpired) as error:
+        say(f"  '{row['name']}' does not take conversations in by itself at present: {error}")
+        return {"released": True, "started": False}
+    return {"released": True, "started": True}
+
+
+def _settle_holds(held: list[dict], command: str, version: Path | None) -> None:
+    """Lift recorded pauses with one version. Nothing is said when there was no pause, or when the worker is not started."""
+    for row in held:
+        if not row.get("note") or version is None:
+            continue
+        try:
+            note = _exchange(version, row["name"], command, "--json")
+        except (Stop, ValueError, subprocess.TimeoutExpired):
+            note = _fallback(version, row, command)
+        if note.get("started"):
+            say(f"  '{row['name']}' takes conversations in by itself again.")
+        elif command == "upgrade-release" and note.get("released") is False and note.get("problems"):
+            say(f"  '{row['name']}' stays paused. {' '.join(note['problems'])}")
+
+
+def _resume_recorded(place: Path, command: str) -> None:
+    """After an interrupted switch, finish or lift a pause that was recorded. Quiet when there was none."""
+    if not (here := current(place)):
+        return
+    version = place / "versions" / here
+    try:
+        found = names(version)
+    except (Stop, subprocess.TimeoutExpired):
+        return
+    _settle_holds([{"name": name, "note": {"held": True}, "where": version} for name in found], command, version)
 
 
 @contextlib.contextmanager
-def at_rest(place: Path):
-    """Nothing takes conversations in while the software changes. What ran before runs again afterwards, whichever version is then in use."""
+def at_rest(place: Path, incoming: Path | None = None):
+    """Pause background work while the software changes. What was running and is still authorised runs again afterwards."""
     version = place / "versions" / was if (was := current(place)) else None
-    ran = []
-    with contextlib.suppress(Stop, subprocess.TimeoutExpired):
-        ran = [name for name in (names(version) if version else []) if by_itself(version, name)["running"]]
-    try:
-        for name in ran:
-            say(f"  '{name}' stops taking conversations in for the moment.")
-            run(version, "abigail.py", "--mind", name, "exchange", "stop")
-        yield
-    finally:
-        for name in ran:
+    held: list[dict] = []
+    if version:
+        try:
+            found = names(version)
+        except (Stop, subprocess.TimeoutExpired) as error:
+            raise Stop("It is not known whether a mind is still at work, and the pause could not be recorded, so nothing was changed.") from error
+        for name in found:
+            now = by_itself(version, name)
+            if not now["capable"] and not now["indeterminate"]:
+                continue
             try:
-                run(place / "versions" / current(place), "abigail.py", "--mind", name, "exchange", "start")
-                say(f"  '{name}' takes conversations in by itself again.")
-            except (Stop, TypeError, subprocess.TimeoutExpired) as error:
-                say(f"  '{name}' does not take conversations in by itself at present: {error}")
+                held.append(_hold_one(incoming, version, name, now))
+            except Stop:
+                _settle_holds(held, "upgrade-restore", incoming or version)
+                raise
+    try:
+        yield
+    except BaseException:
+        # The package that recorded the pause still understands it, including when the switch has been undone.
+        _settle_holds(held, "upgrade-restore", next((row.get("where") for row in held if row.get("where")), None) or incoming or version)
+        raise
+    else:
+        current_version = place / "versions" / current(place) if current(place) else incoming
+        _settle_holds(held, "upgrade-release", current_version)
 
 
 # --- what a person asks for -------------------------------------------------------------
@@ -310,7 +405,7 @@ def install(args) -> None:
             raise Stop(f"There is {free // 10**6} MB free where {place} is, and this needs {needed // 10**6} MB. Nothing was changed.")
         incoming, target = Path(tempfile.mkdtemp(prefix=".incoming-", dir=place)), place / "versions" / version
         aside = None
-        with at_rest(place):
+        with at_rest(place, HERE):
             try:
                 new = incoming / version
                 shutil.copytree(HERE, new, ignore=shutil.ignore_patterns("__pycache__"))
@@ -448,9 +543,11 @@ def recover(place: Path) -> None:
         try:
             ready(place / "versions" / here, done["minds"])
             settle(place)
+            _resume_recorded(place, "upgrade-release")
             say(f"  Version {here} is in use, and its minds are ready.")
         except (Stop, OSError, subprocess.TimeoutExpired) as error:
             say(undo(place, str(error)))
+            _resume_recorded(place, "upgrade-restore")
         return
     if (whole := done["from"] if done["from"] and (place / "versions" / done["from"] / "manifest.json").is_file() else done["to"]) and here is None:
         switch(place, whole)  # Windows has a moment without a link, and that is where it stopped
@@ -459,6 +556,7 @@ def recover(place: Path) -> None:
     record = state(place)
     record.pop("pending")
     keep(place, record)
+    _resume_recorded(place, "upgrade-restore")
     say(f"  Version {whole} is in use, as before. The minds were not touched.")
 
 
@@ -627,7 +725,7 @@ def rollback(_args) -> None:
         if was and manifest(place / "versions" / was)["data"]["writes"] not in manifest(old)["data"]["reads"]:
             saved = [row["saved"] for row in next((row for row in reversed(record["history"]) if row["version"] == was and row["what"] != "undone"), {}).get("minds", [])]
             raise Stop(f"Version {before} cannot read what {was} has written, so nothing was changed. These copies are from before: {', '.join(saved) or 'none'}.")
-        with at_rest(place):
+        with at_rest(place, old):
             go(place, before, was, "went back", carry(old, place / "versions" / was if was else None, before))
     say(f"Digital Mind {before} is in use again. The minds are as they were, with everything they learned since.")
 
@@ -689,12 +787,15 @@ def remove(args) -> None:
         raise Stop(f"This removes {place} and the three commands. The minds in {minds()} stay. To do it: digital-mind remove --yes")
     with alone(place):
         if version := current(place):  # nothing may go on using what is taken away, or start it at the next sign-in
-            with contextlib.suppress(Stop, subprocess.TimeoutExpired):
-                for name in names(place / "versions" / version):
-                    now = by_itself(place / "versions" / version, name)
-                    for wanted, words in ((now["running"], ("stop",)), (now["at_login"], ("at-login", "off"))):
-                        if wanted:
-                            run(place / "versions" / version, "abigail.py", "--mind", name, "exchange", *words)
+            for name in names(place / "versions" / version):
+                now = by_itself(place / "versions" / version, name)
+                if now["indeterminate"]:
+                    raise Stop(f"It is not known whether '{name}' is still at work, so nothing was removed.")
+                if not now["capable"]:
+                    continue
+                for wanted, words in ((now["running"], ("stop",)), (now["at_login"], ("at-login", "off"))):
+                    if wanted:
+                        run(place / "versions" / version, "abigail.py", "--mind", name, "exchange", *words)
         if WINDOWS:
             user_path(place / "bin", add=False)
         else:

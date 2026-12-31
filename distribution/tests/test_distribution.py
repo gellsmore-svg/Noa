@@ -41,14 +41,35 @@ def main():
     elif act == "backup":
         with tarfile.open(words[1], "w") as out: out.add(home / "held", "held")
     elif act == "exchange":
-        runs, line = home / "runs", BASE / "worked.txt"
-        if words[1] == "status": print(json.dumps({"automatic": {"running": runs.exists(), "at_login": (home / "at-login").exists()}} if WORKS else {}))
+        runs, line, note = home / "runs", BASE / "worked.txt", home / "upgrade.json"
+        command = words[1]
+        if command == "status":
+            if STATUS_FAILS: sys.exit("cannot read the worker")
+            print(json.dumps({"automatic": {"running": runs.exists(), "at_login": (home / "at-login").exists()}} if WORKS else {}))
+        elif command.startswith("upgrade-") and (not WORKS or HOLD_FAILS or STATUS_FAILS): sys.exit("no such command")
+        elif command == "upgrade-hold":
+            observed = "running" if runs.exists() else "stopped"
+            if runs.exists(): runs.unlink()
+            record = {"held": True, "previous": {"on": True, "paused": False, "at_login": (home / "at-login").exists()}, "observed": observed, "after": "stopped"}
+            note.write_text(json.dumps(record))
+            with open(line, "a") as out: out.write("upgrade-hold\\n")
+            print(json.dumps(record))
+        elif command in ("upgrade-release", "upgrade-restore"):
+            if not note.is_file(): print(json.dumps({"released": False, "restored": False, "started": False}))
+            else:
+                record = json.loads(note.read_text()); note.unlink()
+                previous = record.get("previous") or {}
+                started = command == "upgrade-release" and record.get("observed") == "running" and previous.get("on") and not previous.get("paused")
+                if started: runs.touch()
+                if previous.get("at_login"): (home / "at-login").touch()
+                with open(line, "a") as out: out.write(command + "\\n")
+                print(json.dumps({"released": command == "upgrade-release", "restored": command == "upgrade-restore", "started": bool(started)}))
         elif not WORKS: sys.exit("no such command")
         else:
             with open(line, "a") as out: out.write(" ".join(words[1:]) + "\\n")
-            if words[1] == "start": runs.touch()
-            if words[1] == "stop": runs.unlink()
-            if words[1] == "at-login": (home / "at-login").unlink()
+            if command == "start": runs.touch()
+            if command == "stop": runs.unlink()
+            if command == "at-login": (home / "at-login").unlink()
     elif act == "restore":
         place = BASE / "minds" / words[words.index("--as") + 1]; place.mkdir(parents=True)
         with tarfile.open(words[1]) as archive: archive.extractall(place, filter="data")
@@ -94,11 +115,12 @@ def built(tmp_path):
         out.addfile(link)
     lock["python"] = {"linux-x64": {"version": "0", "url": archive.as_uri(), "sha256": hashlib.sha256(archive.read_bytes()).hexdigest()}}
 
-    def build(version="1.0.0", fault="pass", setup="pass", data=None, extra=None, wrong=False, ok=True, works=True):
+    def build(version="1.0.0", fault="pass", setup="pass", data=None, extra=None, wrong=False, ok=True, works=True, status_fails=False, hold_fails=False):
         pins = {name: {"revision": row["revision"]} for name, row in lock["components"].items() if name not in ("abigail", "noah")}
         if wrong:
             pins["jethro"]["revision"] = "0" * 40
-        commit("abigail", {"src/abigail/interactive.py": ABIGAIL.replace("FAULT", fault).replace("SETUP", setup).replace("WORKS", str(works)), "src/abigail/data/suppliers.json": json.dumps(pins), **(extra or {})})
+        stand_in = ABIGAIL.replace("STATUS_FAILS", str(status_fails)).replace("HOLD_FAILS", str(hold_fails)).replace("FAULT", fault).replace("SETUP", setup).replace("WORKS", str(works))
+        commit("abigail", {"src/abigail/interactive.py": stand_in, "src/abigail/data/suppliers.json": json.dumps(pins), **(extra or {})})
         lock["version"], lock["data"] = version, data or {"writes": 1, "reads": [1]}
         (tmp_path / "lock.json").write_text(json.dumps(lock))
         out = tmp_path / f"out{next(numbers)}"
@@ -242,12 +264,23 @@ def test_what_goes_by_itself_rests_while_the_software_changes(built, manage, tmp
     assert not worked.exists()  # what did not run is not started
     (home / "runs").touch()
     assert "by itself again" in manage(command, "upgrade", built("1.2.0"))
-    assert worked.read_text().split("\n")[:-1] == ["stop", "start"] and (home / "runs").exists()
+    assert worked.read_text().split("\n")[:-1] == ["upgrade-hold", "upgrade-release"] and (home / "runs").exists()
     assert "1.2.0 is in use again" in manage(command, "upgrade", built("1.3.0", setup="if live: sys.exit('no room')"), ok=False)
-    assert worked.read_text().split("\n")[2:-1] == ["stop", "start"] and in_use(manage, "1.2.0", [1])
+    assert worked.read_text().split("\n")[2:-1] == ["upgrade-hold", "upgrade-restore"] and in_use(manage, "1.2.0", [1])
     (home / "at-login").touch()
     manage(command, "remove", "--yes")
-    assert worked.read_text().split("\n")[4:-1] == ["stop", "at-login off"] and not (home / "runs").exists() and not (home / "at-login").exists()
+    assert worked.read_text().split("\n")[4:-1] == ["at-login off"] and not (home / "runs").exists() and not (home / "at-login").exists()
+
+
+def test_an_unreadable_worker_is_not_a_reason_to_change_the_software(built, manage, tmp_path):
+    home = mind(manage, "a").parent
+    install(manage, built("1.0.0", status_fails=True, hold_fails=True), tmp_path / "p1")
+    command, worked = manage.links / "digital-mind", manage.minds / "worked.txt"
+    (home / "runs").touch()
+    said = manage(command, "upgrade", built("1.1.0", hold_fails=True), ok=False)
+    assert "not known whether" in said and "nothing was changed" in said and "stopped" not in said
+    assert (manage.root / "current").resolve().name == "1.0.0" and (home / "runs").is_file()
+    assert not worked.exists() or "stop" not in worked.read_text()
 
 
 def test_going_back_to_a_version_that_cannot_go_by_itself_says_so(built, manage, tmp_path):
