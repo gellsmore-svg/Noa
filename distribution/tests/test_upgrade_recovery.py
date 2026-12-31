@@ -168,6 +168,44 @@ def _module(environment):
     return module, load
 
 
+def test_the_earlier_version_saves_the_copy_it_has_to_open(tmp_path):
+    """0.8.4 opens only a backup it stamped. Rolling back has to let it save the copy."""
+    spec = importlib.util.spec_from_file_location("digital_mind_carry", HERE / "package" / "digital_mind.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    earlier, later = tmp_path / "0.8.4", tmp_path / "0.8.5"
+    earlier.mkdir()
+    later.mkdir()
+    made = []
+
+    def run(version, script, *arguments, home=None, given=None, wait=600):
+        del script, home, given, wait
+        if len(arguments) >= 3 and arguments[2] == "backup":
+            Path(arguments[3]).write_text(version.name, encoding="utf-8")
+            made.append(version.name)
+            return ""
+        if arguments and arguments[0] == "restore":
+            stamp = Path(arguments[1]).read_text(encoding="utf-8")
+            if version.name == "0.8.4" and stamp != "0.8.4":
+                raise module.Stop(
+                    "This backup is from Abigail 0.8.5, and this installation is 0.8.4. "
+                    "A mind is restored onto the same version. Nothing was changed."
+                )
+            return ""
+        if len(arguments) >= 3 and arguments[2] == "doctor":
+            return json.dumps({"store": {"memories": 2, "revision": 1, "index_matches_log": True}, "tasks": {}})
+        if len(arguments) >= 3 and arguments[2] == "setup":
+            return ""
+        raise module.Stop(f"unexpected {version.name} {arguments[:4]}")
+
+    module.run = run
+    module.names = lambda _version: ["personal"]
+    module.minds = lambda: tmp_path / "minds"
+    done = module.carry(earlier, later, "0.8.4")
+    assert made == ["0.8.4"]
+    assert done[0]["mind"] == "personal" and done[0]["memories"] == 2
+
+
 @pytest.mark.parametrize(
     "point",
     ["before-record", "after-record", "after-pause", "during-switch", "after-switch", "before-resume"],

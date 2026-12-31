@@ -209,7 +209,9 @@ def carry(new: Path, old: Path | None, to: str) -> list[dict]:
         folder = minds() / "backups"
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         saved = folder / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-before-{to}.tgz"
-        for by in filter(None, (old, new)):  # the version in use may be what is broken
+        # The earlier version opens only a backup it stamped. The later one can open that stamp, including on the
+        # way back. Ask the earlier version first, whichever side of the change it is on.
+        for by in sorted(filter(None, (old, new)), key=lambda path: number(path.name)):
             with contextlib.suppress(Stop):
                 run(by, "abigail.py", "--mind", name, "backup", str(saved))
                 break
