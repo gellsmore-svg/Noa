@@ -45,16 +45,33 @@ def main():
         command = words[1]
         if command == "status":
             if STATUS_FAILS: sys.exit("cannot read the worker")
-            print(json.dumps({"automatic": {"running": runs.exists(), "at_login": (home / "at-login").exists()}} if WORKS else {}))
+            if STATUS_INDETERMINATE:
+                print(json.dumps({"automatic": {"running": None, "at_login": (home / "at-login").exists()}}))
+            else:
+                print(json.dumps({"automatic": {"running": runs.exists(), "at_login": (home / "at-login").exists()}} if WORKS else {}))
         elif command.startswith("upgrade-") and (not WORKS or HOLD_FAILS or STATUS_FAILS): sys.exit("no such command")
+        elif command == "upgrade-status":
+            print(note.read_text() if note.is_file() else json.dumps({"held": False}))
         elif command == "upgrade-hold":
-            observed = "running" if runs.exists() else "stopped"
-            if runs.exists(): runs.unlink()
-            record = {"held": True, "previous": {"on": True, "paused": False, "at_login": (home / "at-login").exists()}, "observed": observed, "after": "stopped"}
-            note.write_text(json.dumps(record))
-            with open(line, "a") as out: out.write("upgrade-hold\\n")
-            print(json.dumps(record))
+            if HOLD_INDETERMINATE:
+                record = {"held": True, "previous": {"on": True, "paused": False, "at_login": (home / "at-login").exists()}, "observed": "indeterminate", "after": "indeterminate"}
+                note.write_text(json.dumps(record))
+                with open(line, "a") as out: out.write("upgrade-hold\\n")
+                print(json.dumps(record))
+            elif HOLD_MALFORMED:
+                record = {"held": True}
+                note.write_text(json.dumps(record))
+                with open(line, "a") as out: out.write("upgrade-hold\\n")
+                print(json.dumps(record))
+            else:
+                observed = "running" if runs.exists() else "stopped"
+                if runs.exists(): runs.unlink()
+                record = {"held": True, "previous": {"on": True, "paused": False, "at_login": (home / "at-login").exists()}, "observed": observed, "after": "stopped"}
+                note.write_text(json.dumps(record))
+                with open(line, "a") as out: out.write("upgrade-hold\\n")
+                print(json.dumps(record))
         elif command in ("upgrade-release", "upgrade-restore"):
+            if RELEASE_FAILS and command == "upgrade-release": sys.exit("the pause command failed")
             if not note.is_file(): print(json.dumps({"released": False, "restored": False, "started": False}))
             else:
                 record = json.loads(note.read_text()); note.unlink()
@@ -115,11 +132,11 @@ def built(tmp_path):
         out.addfile(link)
     lock["python"] = {"linux-x64": {"version": "0", "url": archive.as_uri(), "sha256": hashlib.sha256(archive.read_bytes()).hexdigest()}}
 
-    def build(version="1.0.0", fault="pass", setup="pass", data=None, extra=None, wrong=False, ok=True, works=True, status_fails=False, hold_fails=False):
+    def build(version="1.0.0", fault="pass", setup="pass", data=None, extra=None, wrong=False, ok=True, works=True, status_fails=False, hold_fails=False, status_indeterminate=False, hold_indeterminate=False, hold_malformed=False, release_fails=False):
         pins = {name: {"revision": row["revision"]} for name, row in lock["components"].items() if name not in ("abigail", "noah")}
         if wrong:
             pins["jethro"]["revision"] = "0" * 40
-        stand_in = ABIGAIL.replace("STATUS_FAILS", str(status_fails)).replace("HOLD_FAILS", str(hold_fails)).replace("FAULT", fault).replace("SETUP", setup).replace("WORKS", str(works))
+        stand_in = (ABIGAIL.replace("STATUS_INDETERMINATE", str(status_indeterminate)).replace("HOLD_INDETERMINATE", str(hold_indeterminate)).replace("HOLD_MALFORMED", str(hold_malformed)).replace("RELEASE_FAILS", str(release_fails)).replace("STATUS_FAILS", str(status_fails)).replace("HOLD_FAILS", str(hold_fails)).replace("FAULT", fault).replace("SETUP", setup).replace("WORKS", str(works)))
         commit("abigail", {"src/abigail/interactive.py": stand_in, "src/abigail/data/suppliers.json": json.dumps(pins), **(extra or {})})
         lock["version"], lock["data"] = version, data or {"writes": 1, "reads": [1]}
         (tmp_path / "lock.json").write_text(json.dumps(lock))
@@ -284,12 +301,54 @@ def test_an_unreadable_worker_is_not_a_reason_to_change_the_software(built, mana
 
 
 def test_going_back_to_a_version_that_cannot_go_by_itself_says_so(built, manage, tmp_path):
+    """Rolling back onto a version with no pause command must not start, resume, or enable the worker."""
     home = mind(manage, "a").parent
     install(manage, built("1.0.0", works=False), tmp_path / "p1")
-    command = manage.links / "digital-mind"
+    command, worked = manage.links / "digital-mind", manage.minds / "worked.txt"
     manage(command, "upgrade", built("1.1.0"))
     (home / "runs").touch()
-    assert "does not take conversations in by itself at present" in manage(command, "rollback") and in_use(manage, "1.0.0", [1])
+    said = manage(command, "rollback")
+    assert in_use(manage, "1.0.0", [1])
+    assert "stays paused" in said and "was not started" in said
+    text = worked.read_text() if worked.exists() else ""
+    assert "\nstart\n" not in f"\n{text}" and "\nresume\n" not in f"\n{text}" and "at-login on\n" not in text
+    assert not (home / "runs").exists()
+
+
+def test_an_indeterminate_pause_is_not_quiescence(built, manage, tmp_path):
+    """A pause command that succeeds with an indeterminate answer is not evidence that work has stopped."""
+    home = mind(manage, "a").parent
+    install(manage, built("1.0.0", status_indeterminate=True), tmp_path / "p1")
+    command = manage.links / "digital-mind"
+    (home / "runs").touch()
+    said = manage(command, "upgrade", built("1.1.0", hold_indeterminate=True), ok=False)
+    assert "not known whether" in said and "nothing was changed" in said and "stopped" not in said
+    assert (manage.root / "current").resolve().name == "1.0.0" and (home / "runs").is_file()
+
+
+def test_a_malformed_pause_is_not_quiescence(built, manage, tmp_path):
+    home = mind(manage, "a").parent
+    install(manage, built("1.0.0", status_indeterminate=True), tmp_path / "p1")
+    command = manage.links / "digital-mind"
+    (home / "runs").touch()
+    said = manage(command, "upgrade", built("1.1.0", hold_malformed=True), ok=False)
+    assert "not known whether" in said and "nothing was changed" in said and "stopped" not in said
+    assert (manage.root / "current").resolve().name == "1.0.0" and (home / "runs").is_file()
+
+
+def test_a_failed_release_does_not_start_the_worker(built, manage, tmp_path):
+    """A release that fails is not a reason to resume, enable sign-in, or start."""
+    home = mind(manage, "a").parent
+    install(manage, built("1.0.0", release_fails=True), tmp_path / "p1")
+    command, worked = manage.links / "digital-mind", manage.minds / "worked.txt"
+    manage(command, "upgrade", built("1.1.0"))
+    (home / "runs").touch()
+    said = manage(command, "rollback")
+    assert in_use(manage, "1.0.0", [1])
+    assert "stays paused" in said and "was not started" in said
+    text = worked.read_text() if worked.exists() else ""
+    assert "\nstart\n" not in f"\n{text}" and "\nresume\n" not in f"\n{text}" and "at-login on\n" not in text
+    assert not (home / "runs").exists()
 
 
 def test_a_way_back_that_fails_leads_forward_again(built, manage, tmp_path):
