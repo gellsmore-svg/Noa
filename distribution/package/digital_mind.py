@@ -209,7 +209,9 @@ def carry(new: Path, old: Path | None, to: str) -> list[dict]:
         folder = minds() / "backups"
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         saved = folder / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-before-{to}.tgz"
-        for by in filter(None, (old, new)):  # the version in use may be what is broken
+        # The earlier version opens only a backup it stamped. The later one can open that stamp, including on the
+        # way back. Ask the earlier version first, whichever side of the change it is on.
+        for by in sorted(filter(None, (old, new)), key=lambda path: number(path.name)):
             with contextlib.suppress(Stop):
                 run(by, "abigail.py", "--mind", name, "backup", str(saved))
                 break
@@ -234,31 +236,356 @@ def carry(new: Path, old: Path | None, to: str) -> list[dict]:
 # --- what goes by itself ----------------------------------------------------------------------
 
 def by_itself(version: Path, name: str) -> dict:
-    """Whether a mind takes conversations in by itself, and whether that starts at sign-in. Versions before 0.6.0 do not."""
-    with contextlib.suppress(Stop, ValueError, KeyError, subprocess.TimeoutExpired):
-        return json.loads(run(version, "abigail.py", "--mind", name, "exchange", "status", "--json"))["automatic"]
-    return {"running": False, "at_login": False}
+    """Whether a mind takes conversations in by itself. A status that cannot be read is not a stop."""
+    unknown = {"running": None, "at_login": False, "capable": False, "indeterminate": True}
+    try:
+        found = json.loads(run(version, "abigail.py", "--mind", name, "exchange", "status", "--json"))
+    except (Stop, ValueError, subprocess.TimeoutExpired):
+        return unknown
+    automatic = found.get("automatic") if isinstance(found, dict) else None
+    if not isinstance(automatic, dict) or "running" not in automatic:
+        return {"running": False, "at_login": False, "capable": False, "indeterminate": False}
+    if automatic.get("running") is None:
+        return {"running": None, "at_login": bool(automatic.get("at_login")), "capable": True, "indeterminate": True}
+    return {"running": bool(automatic["running"]), "at_login": bool(automatic.get("at_login")), "capable": True, "indeterminate": False}
+
+
+def _exchange(version: Path, name: str, *words: str) -> dict:
+    """One exchange command, as JSON. A missing command or a broken answer is a failure, not a stop."""
+    found = json.loads(run(version, "abigail.py", "--mind", name, "exchange", *words))
+    if not isinstance(found, dict):
+        raise ValueError("The answer was not a record.")
+    return found
+
+
+def _unsupported(error: BaseException) -> bool:
+    """A version that has no such command. A timeout or a broken answer is a different fact."""
+    text = str(error).lower()
+    return any(phrase in text for phrase in ("no such command", "unrecognized arguments", "unrecognised arguments", "invalid choice"))
+
+
+def _quiescent(note) -> bool:
+    """A pause is established only by a durable record that the worker was shown to be stopped."""
+    return isinstance(note, dict) and note.get("held") is True and note.get("after") == "stopped" and note.get("observed") in ("running", "stopped")
+
+
+def _upgrade_point(name: str) -> None:
+    """Tests stop the process at one named point. Ordinary use does nothing."""
+    return None
+
+
+def _upgrade_record(place: Path) -> dict | None:
+    found = state(place).get("upgrade")
+    return found if isinstance(found, dict) else None
+
+
+def _mark_upgrade(place: Path, **fields) -> dict:
+    """Record the upgrade. A later write keeps the identity and the version it started from."""
+    record = state(place)
+    current = record.get("upgrade") if isinstance(record.get("upgrade"), dict) else {}
+    fresh = fields.pop("fresh", False)
+    if current.get("id") and not fresh:
+        for key in ("id", "from", "since"):
+            fields.pop(key, None)
+        base = current
+    else:
+        base = {
+            "id": f"{os.getpid()}-{time.time_ns()}",
+            "since": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "from": fields.get("from"),
+            "to": None,
+            "phase": "recorded",
+            "minds": [],
+            "completed": [],
+            "uncertain": [],
+        }
+    if "completed" in fields:
+        fields["completed"] = list(dict.fromkeys([*(base.get("completed") or []), *fields["completed"]]))
+    record["upgrade"] = {**base, **fields}
+    keep(place, record)
+    return record["upgrade"]
+
+
+def _hold_one(preferred: Path | None, fallback: Path | None, name: str, now: dict) -> dict:
+    """Record a pause with the incoming version when it knows how, and otherwise with the one in use.
+
+    A command that runs and does not show the worker stopped is a failed pause. It is not a reason to ask an older
+    package for a weaker answer. A missing command is a legacy package. A timeout is a failed retrieval.
+    """
+    failed = False
+    for version in dict.fromkeys(path for path in (preferred, fallback) if path):
+        try:
+            note = _exchange(version, name, "upgrade-hold", "--json")
+        except (Stop, ValueError, subprocess.TimeoutExpired) as error:
+            if _unsupported(error):
+                continue
+            failed = True
+            break
+        if not _quiescent(note):
+            if isinstance(note, dict) and note.get("held") is True:
+                with contextlib.suppress(Stop, ValueError, subprocess.TimeoutExpired):
+                    _exchange(version, name, "upgrade-restore", "--json")
+            raise Stop(f"It is not known whether '{name}' is still at work, so nothing was changed.")
+        say(f"  '{name}' pauses background work for the upgrade.")
+        return {"name": name, "note": note, "where": version}
+    if failed or now["indeterminate"] or now["running"] or now["at_login"]:
+        raise Stop(f"It is not known whether '{name}' is still at work, and the pause could not be recorded, so nothing was changed.")
+    return {"name": name, "note": None, "where": None}
+
+
+def _recorded_previous(note: dict) -> dict:
+    previous = note.get("previous")
+    return previous if isinstance(previous, dict) else {}
+
+
+def _open_cognition_only(note: dict) -> bool:
+    uncertain = note.get("uncertain") or []
+    return bool(uncertain) and all("a cognitive session is still open" in str(item) for item in uncertain)
+
+
+def _legacy_blocked(note: dict) -> bool:
+    """Uncertainty a legacy restart must not pass over.
+
+    An open cognitive session is withheld by the exchange pause, which is put back with the other settings.
+    While that pause is on, the worker does not take the session up. A session lock, a status that could not
+    be read, or an open session with the pause off means the restart is not known to be safe.
+    """
+    if not note.get("uncertain"):
+        return False
+    return not (_open_cognition_only(note) and _recorded_previous(note).get("paused"))
+
+
+def _legacy_release(version: Path, row: dict) -> dict:
+    """The destination has no upgrade-release. That is a legacy package, not a failed release.
+
+    Put the recorded settings back with the package that wrote the pause. That command does not start the
+    worker. Then ask the destination for its own ``exchange start``, and only when the pause showed the
+    worker running and then stopped. Resume and sign-in are not asked of the destination. A start this
+    version does not have is not done, and the pause is retained when a safe restart cannot be established.
+    """
+    name = row["name"]
+    note = row["note"] if isinstance(row.get("note"), dict) else {}
+    kept = {"released": False, "restored": False, "started": False, "uncertain": True}
+    if not _quiescent(note) or _legacy_blocked(note) or row.get("where") is None:
+        say(f"  '{name}' stays paused. This version cannot lift the pause, so the worker was not started.")
+        return kept
+    try:
+        restored = _exchange(row["where"], name, "upgrade-restore", "--json")
+    except (Stop, ValueError, subprocess.TimeoutExpired) as error:
+        if _unsupported(error):
+            say(f"  '{name}' stays paused. This version cannot lift the pause, so the worker was not started.")
+        else:
+            say(f"  '{name}' stays paused. It is not known whether the pause was lifted, so the worker was not started.")
+        return kept
+    if not isinstance(restored, dict) or restored.get("restored") is not True or restored.get("started"):
+        say(f"  '{name}' stays paused. It is not known whether the pause was lifted, so the worker was not started.")
+        return kept
+    previous = _recorded_previous(note)
+    if not (previous.get("on") and note.get("observed") == "running"):
+        return {"released": True, "restored": True, "started": False}
+    try:
+        run(version, "abigail.py", "--mind", name, "exchange", "start")
+    except (Stop, ValueError, subprocess.TimeoutExpired) as error:
+        if _unsupported(error):
+            say(f"  '{name}' stays paused. This version cannot lift the pause, so the worker was not started.")
+        else:
+            say(f"  '{name}' stays paused. It is not known whether the pause was lifted, so the worker was not started.")
+        return {"released": False, "restored": True, "started": False, "uncertain": True}
+    if by_itself(version, name).get("running") is not True:
+        say(f"  '{name}' stays paused. It is not known whether the pause was lifted, so the worker was not started.")
+        return {"released": False, "restored": True, "started": False, "uncertain": True}
+    say(f"  '{name}' takes conversations in by itself again.")
+    return {"released": True, "restored": True, "started": True}
+
+
+def _settle_holds(held: list[dict], command: str, version: Path | None) -> list[dict]:
+    """Lift recorded pauses with one version. A failure keeps the pause and does not start the worker.
+
+    A destination that has no such command is a legacy package. A release that fails, times out, or returns
+    an answer that cannot be read is not that, and it does not fall through to starting the worker.
+    """
+    notes = []
+    for row in held:
+        if not row.get("note") or version is None:
+            continue
+        try:
+            note = _exchange(version, row["name"], command, "--json")
+        except (Stop, ValueError, subprocess.TimeoutExpired) as error:
+            if _unsupported(error) and command == "upgrade-release":
+                notes.append(_legacy_release(version, row))
+                continue
+            if _unsupported(error):
+                say(f"  '{row['name']}' stays paused. This version cannot lift the pause, so the worker was not started.")
+            else:
+                say(f"  '{row['name']}' stays paused. It is not known whether the pause was lifted, so the worker was not started.")
+            notes.append({"released": False, "restored": False, "started": False, "uncertain": True})
+            continue
+        if not isinstance(note, dict):
+            say(f"  '{row['name']}' stays paused. The answer could not be read, so the worker was not started.")
+            notes.append({"released": False, "started": False, "uncertain": True})
+            continue
+        notes.append(note)
+        if note.get("started"):
+            say(f"  '{row['name']}' takes conversations in by itself again.")
+        elif command == "upgrade-release" and note.get("released") is False and note.get("problems"):
+            say(f"  '{row['name']}' stays paused. {' '.join(str(item) for item in note['problems'])}")
+        elif command == "upgrade-release" and note.get("released") is not True:
+            say(f"  '{row['name']}' stays paused. It is not known whether the pause was lifted, so the worker was not started.")
+            note["uncertain"] = True
+    return notes
+
+
+def _release_unresolved(notes: list[dict]) -> bool:
+    return any(row.get("uncertain") or (row.get("released") is False and row.get("problems")) for row in notes)
+
+
+def _resume_recorded(place: Path, command: str) -> list[dict]:
+    """After an interrupted switch, finish or lift a pause that was recorded. Quiet when there was none."""
+    if not (here := current(place)):
+        return []
+    version = place / "versions" / here
+    try:
+        found = names(version)
+    except (Stop, subprocess.TimeoutExpired):
+        return []
+    return _settle_holds([{"name": name, "note": {"held": True}, "where": version} for name in found], command, version)
+
+
+def _finish_pause(place: Path, upgrade: dict) -> None:
+    """Establish a pause that was recorded and not finished. It does not switch the software or start a worker."""
+    origin = upgrade.get("from")
+    if not origin:
+        return
+    version = place / "versions" / origin
+    try:
+        found = names(version)
+    except (Stop, subprocess.TimeoutExpired):
+        _mark_upgrade(place, uncertain=["the pause could not be finished"])
+        return
+    for name in found:
+        now = by_itself(version, name)
+        if not now["capable"] and not now["indeterminate"]:
+            continue
+        try:
+            _hold_one(version, version, name, now)
+        except Stop as error:
+            say(f"  {error}")
+            return
+    _mark_upgrade(place, phase="paused", completed=["paused"], uncertain=[])
+
+
+def _recover_from_minds(place: Path) -> None:
+    """A mind can still be paused when the installation record of the switch is gone. Do not start it without evidence."""
+    if not (here := current(place)):
+        return
+    version = place / "versions" / here
+    try:
+        found = names(version)
+    except (Stop, subprocess.TimeoutExpired):
+        return
+    for name in found:
+        try:
+            note = _exchange(version, name, "upgrade-status", "--json")
+        except (Stop, ValueError, subprocess.TimeoutExpired) as error:
+            if _unsupported(error):
+                continue
+            say(f"  '{name}' stays paused. It is not known whether an upgrade was interrupted, so the worker was not started.")
+            continue
+        if not isinstance(note, dict) or not note.get("held"):
+            continue
+        phase = note.get("phase")
+        if phase in ("resuming", "releasing", "switched"):
+            try:
+                released = _exchange(version, name, "upgrade-release", "--json")
+            except (Stop, ValueError, subprocess.TimeoutExpired):
+                say(f"  '{name}' stays paused. It is not known whether the pause was lifted, so the worker was not started.")
+                continue
+            if isinstance(released, dict) and released.get("started"):
+                say(f"  '{name}' takes conversations in by itself again.")
+            elif not (isinstance(released, dict) and released.get("released") is True):
+                say(f"  '{name}' stays paused. The worker was not started.")
+            continue
+        if note.get("after") != "stopped" or phase in ("recorded", "pausing", "stopping", None):
+            if note.get("after") != "stopped":
+                now = by_itself(version, name)
+                with contextlib.suppress(Stop):
+                    _hold_one(version, version, name, now)
+            say(f"  '{name}' stays paused. There is no record that the software change finished, so the worker was not started.")
+
+
+def _recover_upgrade(place: Path, upgrade: dict) -> None:
+    """Finish an upgrade record when the software switch itself left no pending line."""
+    phase, here = upgrade.get("phase"), current(place)
+    origin = upgrade.get("from")
+    if phase == "unresolved":
+        say(f"Version {here or origin} is in use. A pause from the interrupted change is still in place, and the worker was not started.")
+        return
+    if phase in ("recorded", "paused", "switching") and here == origin:
+        if phase == "recorded":
+            _finish_pause(place, upgrade)
+        say(f"A change from {origin or 'nothing'} was interrupted before the software changed. The pause remains. The worker was not started.")
+        return
+    if phase == "resuming":
+        say("A restart was interrupted, and it was not started again. The pause remains.")
+        _mark_upgrade(place, phase="unresolved", uncertain=["a restart was begun and was not shown to have finished"])
+        return
+    if phase in ("switched", "releasing"):
+        say(f"A change to {here} was interrupted after the software was switched. Resuming what can be shown to be safe.")
+        notes = _resume_recorded(place, "upgrade-release")
+        if _release_unresolved(notes):
+            _mark_upgrade(place, phase="unresolved", uncertain=["the worker was not shown to have resumed"])
+            say("  The pause remains. The worker was not started.")
+        else:
+            _mark_upgrade(place, phase="released", completed=["released"], uncertain=[])
+            say(f"  Version {here} is in use.")
+        return
+    say(f"A change from {origin} was interrupted. It is not known how far it got, so the worker was not started.")
 
 
 @contextlib.contextmanager
-def at_rest(place: Path):
-    """Nothing takes conversations in while the software changes. What ran before runs again afterwards, whichever version is then in use."""
+def at_rest(place: Path, incoming: Path | None = None):
+    """Pause background work while the software changes. What was running and is still authorised runs again afterwards."""
     version = place / "versions" / was if (was := current(place)) else None
-    ran = []
-    with contextlib.suppress(Stop, subprocess.TimeoutExpired):
-        ran = [name for name in (names(version) if version else []) if by_itself(version, name)["running"]]
-    try:
-        for name in ran:
-            say(f"  '{name}' stops taking conversations in for the moment.")
-            run(version, "abigail.py", "--mind", name, "exchange", "stop")
-        yield
-    finally:
-        for name in ran:
+    held: list[dict] = []
+    if version:
+        _upgrade_point("before-record")
+        _mark_upgrade(place, fresh=True, phase="recorded", **{"from": was}, completed=["recorded"], uncertain=["pause has not been established"])
+        _upgrade_point("after-record")
+        try:
+            found = names(version)
+        except (Stop, subprocess.TimeoutExpired) as error:
+            raise Stop("It is not known whether a mind is still at work, and the pause could not be recorded, so nothing was changed.") from error
+        for name in found:
+            now = by_itself(version, name)
+            if not now["capable"] and not now["indeterminate"]:
+                continue
             try:
-                run(place / "versions" / current(place), "abigail.py", "--mind", name, "exchange", "start")
-                say(f"  '{name}' takes conversations in by itself again.")
-            except (Stop, TypeError, subprocess.TimeoutExpired) as error:
-                say(f"  '{name}' does not take conversations in by itself at present: {error}")
+                held.append(_hold_one(incoming, version, name, now))
+            except Stop:
+                _settle_holds(held, "upgrade-restore", incoming or version)
+                _mark_upgrade(place, phase="restored", uncertain=["the pause was not established"])
+                raise
+        _mark_upgrade(place, phase="paused", completed=["paused"], uncertain=[], minds=[row["name"] for row in held])
+        _upgrade_point("after-pause")
+    try:
+        yield
+    except BaseException:
+        # The package that recorded the pause still understands it, including when the switch has been undone.
+        _settle_holds(held, "upgrade-restore", next((row.get("where") for row in held if row.get("where")), None) or incoming or version)
+        if _upgrade_record(place):
+            _mark_upgrade(place, phase="restored", uncertain=["the software change was not finished"])
+        raise
+    else:
+        _upgrade_point("before-resume")
+        current_version = place / "versions" / current(place) if current(place) else incoming
+        if _upgrade_record(place):
+            _mark_upgrade(place, phase="releasing", completed=["releasing"])
+        notes = _settle_holds(held, "upgrade-release", current_version)
+        if _upgrade_record(place):
+            if _release_unresolved(notes):
+                _mark_upgrade(place, phase="unresolved", uncertain=["the worker was not shown to have resumed"])
+            else:
+                _mark_upgrade(place, phase="released", completed=["released"], uncertain=[])
 
 
 # --- what a person asks for -------------------------------------------------------------
@@ -310,7 +637,7 @@ def install(args) -> None:
             raise Stop(f"There is {free // 10**6} MB free where {place} is, and this needs {needed // 10**6} MB. Nothing was changed.")
         incoming, target = Path(tempfile.mkdtemp(prefix=".incoming-", dir=place)), place / "versions" / version
         aside = None
-        with at_rest(place):
+        with at_rest(place, HERE):
             try:
                 new = incoming / version
                 shutil.copytree(HERE, new, ignore=shutil.ignore_patterns("__pycache__"))
@@ -356,8 +683,12 @@ def go(place: Path, version: str, was: str | None, what: str, carried: list[dict
     record = state(place)
     record["pending"] = {"to": version, "from": was, "what": what, "minds": carried}
     keep(place, record)
+    if _upgrade_record(place):
+        _mark_upgrade(place, phase="switching", to=version, completed=["switching"])
+    _upgrade_point("during-switch")
     try:
         switch(place, version)
+        _upgrade_point("after-switch")
         ready(place / "versions" / version, carried)
     except (Stop, OSError, subprocess.TimeoutExpired) as error:
         raise Stop(undo(place, str(error))) from error
@@ -381,6 +712,8 @@ def settle(place: Path) -> None:
     record["current"] = done["to"]
     record["history"].append({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "what": done["what"], "version": done["to"], "from": done["from"], "minds": done["minds"]})
     keep(place, record)
+    if _upgrade_record(place):
+        _mark_upgrade(place, phase="switched", to=done["to"], completed=["settled"])
     prune(place, record)
 
 
@@ -438,9 +771,17 @@ def opened_again(old: Path, row: dict) -> tuple[str, bool]:
 
 
 def recover(place: Path) -> None:
-    """End a switch that was interrupted: finish it if everything is ready, and undo it if not."""
+    """End a switch that was interrupted: finish it if everything is ready, and undo it if not.
+
+    A pause can outlive the pending line. That record is finished too, and a second call does not replace the version it started from.
+    """
     done = state(place).get("pending")
+    upgrade = _upgrade_record(place)
     if not done:
+        if upgrade and upgrade.get("phase") not in ("released", "restored"):
+            _recover_upgrade(place, upgrade)
+        else:
+            _recover_from_minds(place)
         return
     say(f"A change from {done['from'] or 'nothing'} to {done['to']} was interrupted. Ending it first.")
     here = current(place)
@@ -448,9 +789,18 @@ def recover(place: Path) -> None:
         try:
             ready(place / "versions" / here, done["minds"])
             settle(place)
+            notes = _resume_recorded(place, "upgrade-release")
+            if _upgrade_record(place):
+                if _release_unresolved(notes):
+                    _mark_upgrade(place, phase="unresolved", uncertain=["the worker was not shown to have resumed"])
+                else:
+                    _mark_upgrade(place, phase="released", completed=["released"], uncertain=[])
             say(f"  Version {here} is in use, and its minds are ready.")
         except (Stop, OSError, subprocess.TimeoutExpired) as error:
             say(undo(place, str(error)))
+            _resume_recorded(place, "upgrade-restore")
+            if _upgrade_record(place):
+                _mark_upgrade(place, phase="restored", uncertain=["the software change was not finished"])
         return
     if (whole := done["from"] if done["from"] and (place / "versions" / done["from"] / "manifest.json").is_file() else done["to"]) and here is None:
         switch(place, whole)  # Windows has a moment without a link, and that is where it stopped
@@ -459,6 +809,9 @@ def recover(place: Path) -> None:
     record = state(place)
     record.pop("pending")
     keep(place, record)
+    _resume_recorded(place, "upgrade-restore")
+    if _upgrade_record(place):
+        _mark_upgrade(place, phase="restored", uncertain=["the software change was not finished"])
     say(f"  Version {whole} is in use, as before. The minds were not touched.")
 
 
@@ -627,7 +980,7 @@ def rollback(_args) -> None:
         if was and manifest(place / "versions" / was)["data"]["writes"] not in manifest(old)["data"]["reads"]:
             saved = [row["saved"] for row in next((row for row in reversed(record["history"]) if row["version"] == was and row["what"] != "undone"), {}).get("minds", [])]
             raise Stop(f"Version {before} cannot read what {was} has written, so nothing was changed. These copies are from before: {', '.join(saved) or 'none'}.")
-        with at_rest(place):
+        with at_rest(place, old):
             go(place, before, was, "went back", carry(old, place / "versions" / was if was else None, before))
     say(f"Digital Mind {before} is in use again. The minds are as they were, with everything they learned since.")
 
@@ -689,12 +1042,15 @@ def remove(args) -> None:
         raise Stop(f"This removes {place} and the three commands. The minds in {minds()} stay. To do it: digital-mind remove --yes")
     with alone(place):
         if version := current(place):  # nothing may go on using what is taken away, or start it at the next sign-in
-            with contextlib.suppress(Stop, subprocess.TimeoutExpired):
-                for name in names(place / "versions" / version):
-                    now = by_itself(place / "versions" / version, name)
-                    for wanted, words in ((now["running"], ("stop",)), (now["at_login"], ("at-login", "off"))):
-                        if wanted:
-                            run(place / "versions" / version, "abigail.py", "--mind", name, "exchange", *words)
+            for name in names(place / "versions" / version):
+                now = by_itself(place / "versions" / version, name)
+                if now["indeterminate"]:
+                    raise Stop(f"It is not known whether '{name}' is still at work, so nothing was removed.")
+                if not now["capable"]:
+                    continue
+                for wanted, words in ((now["running"], ("stop",)), (now["at_login"], ("at-login", "off"))):
+                    if wanted:
+                        run(place / "versions" / version, "abigail.py", "--mind", name, "exchange", *words)
         if WINDOWS:
             user_path(place / "bin", add=False)
         else:

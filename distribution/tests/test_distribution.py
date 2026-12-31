@@ -41,14 +41,53 @@ def main():
     elif act == "backup":
         with tarfile.open(words[1], "w") as out: out.add(home / "held", "held")
     elif act == "exchange":
-        runs, line = home / "runs", BASE / "worked.txt"
-        if words[1] == "status": print(json.dumps({"automatic": {"running": runs.exists(), "at_login": (home / "at-login").exists()}} if WORKS else {}))
+        runs, line, note = home / "runs", BASE / "worked.txt", home / "upgrade.json"
+        command = words[1]
+        if command == "status":
+            if STATUS_FAILS: sys.exit("cannot read the worker")
+            if STATUS_INDETERMINATE:
+                print(json.dumps({"automatic": {"running": None, "at_login": (home / "at-login").exists()}}))
+            else:
+                print(json.dumps({"automatic": {"running": runs.exists(), "at_login": (home / "at-login").exists()}} if WORKS else {}))
+        elif command.startswith("upgrade-") and (not WORKS or HOLD_FAILS or STATUS_FAILS or LEGACY_EXCHANGE): sys.exit("no such command")
+        elif command == "upgrade-status":
+            print(note.read_text() if note.is_file() else json.dumps({"held": False}))
+        elif command == "upgrade-hold":
+            if HOLD_INDETERMINATE:
+                record = {"held": True, "previous": {"on": True, "paused": False, "at_login": (home / "at-login").exists()}, "observed": "indeterminate", "after": "indeterminate"}
+                note.write_text(json.dumps(record))
+                with open(line, "a") as out: out.write("upgrade-hold\\n")
+                print(json.dumps(record))
+            elif HOLD_MALFORMED:
+                record = {"held": True}
+                note.write_text(json.dumps(record))
+                with open(line, "a") as out: out.write("upgrade-hold\\n")
+                print(json.dumps(record))
+            else:
+                observed = "running" if runs.exists() else "stopped"
+                if runs.exists(): runs.unlink()
+                uncertain = ["a cognitive session is still open, so it was not treated as stopped"] if OPEN_COGNITION else []
+                record = {"held": True, "previous": {"on": True, "paused": (home / "exchange-paused").exists(), "at_login": (home / "at-login").exists()}, "observed": observed, "after": "stopped", "uncertain": uncertain}
+                note.write_text(json.dumps(record))
+                with open(line, "a") as out: out.write("upgrade-hold\\n")
+                print(json.dumps(record))
+        elif command in ("upgrade-release", "upgrade-restore"):
+            if RELEASE_FAILS and command == "upgrade-release": sys.exit("the pause command failed")
+            if not note.is_file(): print(json.dumps({"released": False, "restored": False, "started": False}))
+            else:
+                record = json.loads(note.read_text()); note.unlink()
+                previous = record.get("previous") or {}
+                started = command == "upgrade-release" and record.get("observed") == "running" and previous.get("on") and record.get("after") == "stopped" and not record.get("uncertain")
+                if started: runs.touch()
+                if previous.get("at_login"): (home / "at-login").touch()
+                with open(line, "a") as out: out.write(command + "\\n")
+                print(json.dumps({"released": command == "upgrade-release", "restored": command == "upgrade-restore", "started": bool(started)}))
         elif not WORKS: sys.exit("no such command")
         else:
             with open(line, "a") as out: out.write(" ".join(words[1:]) + "\\n")
-            if words[1] == "start": runs.touch()
-            if words[1] == "stop": runs.unlink()
-            if words[1] == "at-login": (home / "at-login").unlink()
+            if command == "start": runs.touch()
+            if command == "stop": runs.unlink()
+            if command == "at-login": (home / "at-login").unlink()
     elif act == "restore":
         place = BASE / "minds" / words[words.index("--as") + 1]; place.mkdir(parents=True)
         with tarfile.open(words[1]) as archive: archive.extractall(place, filter="data")
@@ -94,11 +133,12 @@ def built(tmp_path):
         out.addfile(link)
     lock["python"] = {"linux-x64": {"version": "0", "url": archive.as_uri(), "sha256": hashlib.sha256(archive.read_bytes()).hexdigest()}}
 
-    def build(version="1.0.0", fault="pass", setup="pass", data=None, extra=None, wrong=False, ok=True, works=True):
+    def build(version="1.0.0", fault="pass", setup="pass", data=None, extra=None, wrong=False, ok=True, works=True, status_fails=False, hold_fails=False, status_indeterminate=False, hold_indeterminate=False, hold_malformed=False, release_fails=False, legacy=False, open_cognition=False):
         pins = {name: {"revision": row["revision"]} for name, row in lock["components"].items() if name not in ("abigail", "noah")}
         if wrong:
             pins["jethro"]["revision"] = "0" * 40
-        commit("abigail", {"src/abigail/interactive.py": ABIGAIL.replace("FAULT", fault).replace("SETUP", setup).replace("WORKS", str(works)), "src/abigail/data/suppliers.json": json.dumps(pins), **(extra or {})})
+        stand_in = (ABIGAIL.replace("OPEN_COGNITION", str(open_cognition)).replace("LEGACY_EXCHANGE", str(legacy)).replace("STATUS_INDETERMINATE", str(status_indeterminate)).replace("HOLD_INDETERMINATE", str(hold_indeterminate)).replace("HOLD_MALFORMED", str(hold_malformed)).replace("RELEASE_FAILS", str(release_fails)).replace("STATUS_FAILS", str(status_fails)).replace("HOLD_FAILS", str(hold_fails)).replace("FAULT", fault).replace("SETUP", setup).replace("WORKS", str(works)))
+        commit("abigail", {"src/abigail/interactive.py": stand_in, "src/abigail/data/suppliers.json": json.dumps(pins), **(extra or {})})
         lock["version"], lock["data"] = version, data or {"writes": 1, "reads": [1]}
         (tmp_path / "lock.json").write_text(json.dumps(lock))
         out = tmp_path / f"out{next(numbers)}"
@@ -242,21 +282,133 @@ def test_what_goes_by_itself_rests_while_the_software_changes(built, manage, tmp
     assert not worked.exists()  # what did not run is not started
     (home / "runs").touch()
     assert "by itself again" in manage(command, "upgrade", built("1.2.0"))
-    assert worked.read_text().split("\n")[:-1] == ["stop", "start"] and (home / "runs").exists()
+    assert worked.read_text().split("\n")[:-1] == ["upgrade-hold", "upgrade-release"] and (home / "runs").exists()
     assert "1.2.0 is in use again" in manage(command, "upgrade", built("1.3.0", setup="if live: sys.exit('no room')"), ok=False)
-    assert worked.read_text().split("\n")[2:-1] == ["stop", "start"] and in_use(manage, "1.2.0", [1])
+    assert worked.read_text().split("\n")[2:-1] == ["upgrade-hold", "upgrade-restore"] and in_use(manage, "1.2.0", [1])
     (home / "at-login").touch()
     manage(command, "remove", "--yes")
-    assert worked.read_text().split("\n")[4:-1] == ["stop", "at-login off"] and not (home / "runs").exists() and not (home / "at-login").exists()
+    assert worked.read_text().split("\n")[4:-1] == ["at-login off"] and not (home / "runs").exists() and not (home / "at-login").exists()
+
+
+def test_an_unreadable_worker_is_not_a_reason_to_change_the_software(built, manage, tmp_path):
+    home = mind(manage, "a").parent
+    install(manage, built("1.0.0", status_fails=True, hold_fails=True), tmp_path / "p1")
+    command, worked = manage.links / "digital-mind", manage.minds / "worked.txt"
+    (home / "runs").touch()
+    said = manage(command, "upgrade", built("1.1.0", hold_fails=True), ok=False)
+    assert "not known whether" in said and "nothing was changed" in said and "stopped" not in said
+    assert (manage.root / "current").resolve().name == "1.0.0" and (home / "runs").is_file()
+    assert not worked.exists() or "stop" not in worked.read_text()
 
 
 def test_going_back_to_a_version_that_cannot_go_by_itself_says_so(built, manage, tmp_path):
+    """Rolling back onto a version with no pause command must not start, resume, or enable the worker."""
     home = mind(manage, "a").parent
     install(manage, built("1.0.0", works=False), tmp_path / "p1")
-    command = manage.links / "digital-mind"
+    command, worked = manage.links / "digital-mind", manage.minds / "worked.txt"
     manage(command, "upgrade", built("1.1.0"))
     (home / "runs").touch()
-    assert "does not take conversations in by itself at present" in manage(command, "rollback") and in_use(manage, "1.0.0", [1])
+    said = manage(command, "rollback")
+    assert in_use(manage, "1.0.0", [1])
+    assert "stays paused" in said and "was not started" in said
+    text = worked.read_text() if worked.exists() else ""
+    assert "\nstart\n" not in f"\n{text}" and "\nresume\n" not in f"\n{text}" and "at-login on\n" not in text
+    assert not (home / "runs").exists()
+
+
+def test_an_indeterminate_pause_is_not_quiescence(built, manage, tmp_path):
+    """A pause command that succeeds with an indeterminate answer is not evidence that work has stopped."""
+    home = mind(manage, "a").parent
+    install(manage, built("1.0.0", status_indeterminate=True), tmp_path / "p1")
+    command = manage.links / "digital-mind"
+    (home / "runs").touch()
+    said = manage(command, "upgrade", built("1.1.0", hold_indeterminate=True), ok=False)
+    assert "not known whether" in said and "nothing was changed" in said and "stopped" not in said
+    assert (manage.root / "current").resolve().name == "1.0.0" and (home / "runs").is_file()
+
+
+def test_a_malformed_pause_is_not_quiescence(built, manage, tmp_path):
+    home = mind(manage, "a").parent
+    install(manage, built("1.0.0", status_indeterminate=True), tmp_path / "p1")
+    command = manage.links / "digital-mind"
+    (home / "runs").touch()
+    said = manage(command, "upgrade", built("1.1.0", hold_malformed=True), ok=False)
+    assert "not known whether" in said and "nothing was changed" in said and "stopped" not in said
+    assert (manage.root / "current").resolve().name == "1.0.0" and (home / "runs").is_file()
+
+
+def test_a_failed_release_does_not_start_the_worker(built, manage, tmp_path):
+    """A release that fails is not a reason to resume, enable sign-in, or start."""
+    home = mind(manage, "a").parent
+    install(manage, built("1.0.0", release_fails=True), tmp_path / "p1")
+    command, worked = manage.links / "digital-mind", manage.minds / "worked.txt"
+    manage(command, "upgrade", built("1.1.0"))
+    (home / "runs").touch()
+    said = manage(command, "rollback")
+    assert in_use(manage, "1.0.0", [1])
+    assert "stays paused" in said and "was not started" in said
+    text = worked.read_text() if worked.exists() else ""
+    assert "\nstart\n" not in f"\n{text}" and "\nresume\n" not in f"\n{text}" and "at-login on\n" not in text
+    assert not (home / "runs").exists()
+
+
+def test_a_legacy_version_starts_only_a_worker_the_pause_showed_running(built, manage, tmp_path):
+    """A destination with no upgrade-release uses its own exchange start, and only when the pause showed the worker running.
+
+    It does not resume intake or turn sign-in on. A version with no exchange at all still does not start.
+    """
+    home = mind(manage, "a").parent
+    install(manage, built("1.0.0", legacy=True), tmp_path / "p1")
+    command, worked = manage.links / "digital-mind", manage.minds / "worked.txt"
+    (home / "runs").touch()
+    manage(command, "upgrade", built("1.1.0"))
+    assert (home / "runs").is_file()
+    said = manage(command, "rollback")
+    assert in_use(manage, "1.0.0", [1]) and "by itself again" in said
+    text = worked.read_text()
+    assert "\nstart\n" in f"\n{text}" and "\nresume\n" not in f"\n{text}" and "at-login on\n" not in text
+    assert (home / "runs").is_file()
+    manage(command, "rollback")
+    assert in_use(manage, "1.1.0", [1]) and (home / "runs").is_file()
+
+
+def test_a_legacy_version_does_not_start_a_worker_that_was_stopped(built, manage, tmp_path):
+    home = mind(manage, "a").parent
+    install(manage, built("1.0.0", legacy=True), tmp_path / "p1")
+    command, worked = manage.links / "digital-mind", manage.minds / "worked.txt"
+    manage(command, "upgrade", built("1.1.0"))
+    said = manage(command, "rollback")
+    assert in_use(manage, "1.0.0", [1]) and "by itself again" not in said
+    text = worked.read_text() if worked.exists() else ""
+    assert "\nstart\n" not in f"\n{text}" and "\nresume\n" not in f"\n{text}" and "at-login on\n" not in text
+    assert not (home / "runs").exists()
+
+
+def test_a_legacy_version_starts_a_paused_worker_while_a_cognitive_session_is_open(built, manage, tmp_path):
+    """An open cognitive session does not by itself withhold a restart that puts the exchange pause back.
+
+    The pause is what keeps that session from being taken up. The same uncertainty with the pause off keeps the worker stopped.
+    """
+    home = mind(manage, "a").parent
+    install(manage, built("1.0.0", legacy=True), tmp_path / "p1")
+    command, worked = manage.links / "digital-mind", manage.minds / "worked.txt"
+    manage(command, "upgrade", built("1.1.0", open_cognition=True))
+    (home / "runs").touch()
+    (home / "exchange-paused").touch()
+    said = manage(command, "rollback")
+    text = worked.read_text()
+    assert in_use(manage, "1.0.0", [1]) and "by itself again" in said and (home / "runs").is_file()
+    assert "\nstart\n" in f"\n{text}" and "\nresume\n" not in f"\n{text}" and "at-login on\n" not in text
+    (home / "runs").unlink()
+    (home / "exchange-paused").unlink()
+    manage(command, "rollback")
+    worked.write_text("")
+    (home / "runs").touch()
+    said = manage(command, "rollback")
+    text = worked.read_text()
+    assert in_use(manage, "1.0.0", [1]) and "stays paused" in said and "was not started" in said
+    assert "\nstart\n" not in f"\n{text}" and "\nresume\n" not in f"\n{text}" and "at-login on\n" not in text
+    assert not (home / "runs").exists()
 
 
 def test_a_way_back_that_fails_leads_forward_again(built, manage, tmp_path):
