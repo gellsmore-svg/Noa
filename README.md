@@ -16,7 +16,15 @@ scripts and docs, and all product code stays in the sibling repositories.
 
 Noa also builds [one installable package](distribution/README.md) with Abigail, Noah and their suppliers, for Linux, WSL and
 native Windows. It needs none of the services below, and a person who installs it needs no repository. If you want a Digital
-Mind to talk with, that is all you need. The rest of this page is about the stack of services.
+Mind to talk with, that is all you need.
+
+- **[Download the Digital Mind](https://github.com/gellsmore-svg/Noah/releases)** — public Windows and Linux packages, also usable without installing. Use the release notes for the latest installation and upgrade procedure.
+- [Getting started](distribution/package/GETTING-STARTED.md) — create or open a mind, talk through your signed-in AI host, and navigate it with Noah.
+- [Package architecture](distribution/README.md) — pinned components, checksums, portable data, upgrades and rollback.
+
+The Digital Mind uses the local semantic record store and does not require the MongoDB, Docker or Hoglah services described below. An AI host and, when using a hosted model, network access are still needed for model calls.
+
+The rest of this page is about the separate stack of services.
 
 ## What it runs
 
