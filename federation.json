@@ -1,0 +1,9 @@
+{
+ "models": [
+  {"model_id": "ed-bible-translation", "provider": {"kind": "local-folder", "path": "../Ed"}},
+  {"model_id": "tirzah-semantic-engine", "provider": {"kind": "local-folder", "path": "../Tirzah"}},
+  {"model_id": "mahalath", "provider": {"kind": "local-folder", "path": "../Mahalath"}},
+  {"model_id": "milcah", "provider": {"kind": "local-folder", "path": "../Milcah"}},
+  {"model_id": "keturah", "provider": {"kind": "local-folder", "path": "../Keturah"}}
+ ]
+}

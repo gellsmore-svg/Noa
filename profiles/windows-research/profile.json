@@ -1,0 +1,31 @@
+{
+  "format": "noa-profile/1",
+  "profile": "windows-research",
+  "status": "candidate",
+  "purpose": "The integrated biblical research environment on one Windows machine: the graphical explorer, the command line, MCP for agents, shared corpus and lexical configuration. No MongoDB, no server, no Python install.",
+  "products": {
+    "ed": "the biblical application: explorer, ed-witness command line, MCP server (through Keturah), corpus, research",
+    "tirzah": "ledger under the corpus (library inside Ed's executables)",
+    "mahalath": "lexicons, applicability, English index (library inside Ed's executables)",
+    "milcah": "research checks (library inside Ed's executables)",
+    "keturah": "MCP surface (library inside Ed's executables)"
+  },
+  "layout": {
+    "app": "app\\<version>\\ed-explorer and app\\<version>\\ed-witness; app\\current is a junction to the version in use. Replaced on update.",
+    "datasets": "datasets\\ : replaceable source-derived data, the corpus by default referenced where it already is (it is large).",
+    "indexes": "indexes\\ : derived indexes rebuilt from datasets (the English dictionary index).",
+    "knowledge": "knowledge\\ : semantic knowledge that research changes (the biblical lexicon). Backed up before every update.",
+    "config": "config\\ : the profile's own record (installed manifest). Ed's config is %LOCALAPPDATA%\\Ed\\ed-config.json, written by the installer.",
+    "research": "research\\ : the user's work (workspaces, notes, bookmarks, exercise exports). Backed up before every update; never replaced.",
+    "backups": "backups\\ : one folder per update, knowledge, research and config only."
+  },
+  "entry_points": {
+    "explorer": "Start menu shortcut 'Ed Explorer' to app\\current\\ed-explorer\\ed-explorer.exe; no terminal, no paths typed",
+    "command_line": "app\\current\\ed-witness\\ed-witness.exe",
+    "mcp": "app\\current\\ed-witness\\ed-witness.exe mcp  (a client configuration is written to config\\mcp-client.json)",
+    "health": "Test-EdResearch.ps1, which runs ed-witness doctor and checks the installed files against the manifests"
+  },
+  "optional": {"examiners": "config\\examiners.json, if the owner supplies one; Ed reads it as 'examiners'"},
+  "not_required": ["MongoDB", "Docker", "a Python installation", "network access after install"],
+  "boundary": "Noa composes and checks. It holds no product function: every capability is Ed's (and its libraries'), reached through Ed's executables and Ed's config file."
+}
